@@ -1,5 +1,7 @@
 using ArqApp.Auth;
+using System.Security.Claims;
 using ArqApp.Datos;
+using ArqApp.Operaciones;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -7,6 +9,8 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<ContextoOperacion>();
+builder.Services.AddScoped<Deshacer>();
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Arqapp"))
     .UseSnakeCaseNamingConvention());
@@ -54,6 +58,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
+app.Use((ctx, next) =>
+{
+    // Firma las operaciones de la request con el usuario autenticado.
+    if (Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+        ctx.RequestServices.GetRequiredService<ContextoOperacion>().UsuarioId = id;
+    return next(ctx);
+});
 app.UseAuthorization();
 
 app.MapGet("/api/salud", () => new { estado = "ok" });

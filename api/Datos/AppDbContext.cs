@@ -3,10 +3,11 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using ArqApp.Operaciones;
 
 namespace ArqApp.Datos;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options)
+public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperacion ctx, TimeProvider reloj)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
@@ -73,5 +74,57 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         Type[] propias = [typeof(Pieza), typeof(Deploy), typeof(Componente), typeof(Relacion), typeof(Vista), typeof(Operacion), typeof(TokenMcp)];
         foreach (var fk in propias.SelectMany(t => b.Entity(t).Metadata.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.Restrict;
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        RegistrarOperaciones();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        RegistrarOperaciones();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    /// Cada mutación de componente, relación, vista o deploy queda como operación firmada, en el mismo SaveChanges.
+    private void RegistrarOperaciones()
+    {
+        if (ctx.Suspendido) return;
+        var cambios = ChangeTracker.Entries()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+        var auditadas = cambios.Where(e => RegistroOperaciones.Auditadas.ContainsKey(e.Metadata.ClrType)).ToList();
+        if (auditadas.Count > 0 && ctx.UsuarioId is null)
+            throw new InvalidOperationException("Toda mutación del modelo debe ir firmada por un usuario.");
+        if (ctx.UsuarioId is not Guid u) return;
+
+        var ahora = reloj.GetUtcNow();
+        foreach (var e in cambios.Where(e => e.State == EntityState.Added))
+            RegistroOperaciones.SiExiste(e, "CreadoPor", u);
+
+        foreach (var e in auditadas)
+        {
+            if (e.State != EntityState.Deleted)
+            {
+                RegistroOperaciones.SiExiste(e, "ModificadoPor", u);
+                RegistroOperaciones.SiExiste(e, "ModificadoEn", ahora);
+            }
+            Operaciones.Add(new Operacion
+            {
+                Id = Guid.NewGuid(),
+                DeployId = RegistroOperaciones.DeployDe(e),
+                UsuarioId = u,
+                GrupoId = ctx.GrupoId,
+                Via = ctx.Via,
+                Tipo = e.State switch { EntityState.Added => TipoOperacion.Crear, EntityState.Deleted => TipoOperacion.Eliminar, _ => TipoOperacion.Modificar },
+                Entidad = RegistroOperaciones.Auditadas[e.Metadata.ClrType],
+                EntidadId = (Guid)e.Property("Id").CurrentValue!,
+                Antes = e.State == EntityState.Added ? null : RegistroOperaciones.Foto(e, originales: true),
+                Despues = e.State == EntityState.Deleted ? null : RegistroOperaciones.Foto(e, originales: false),
+                CreadoEn = ahora,
+            });
+        }
     }
 }

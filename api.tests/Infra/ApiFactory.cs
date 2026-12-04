@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using ArqApp.Auth;
 using ArqApp.Datos;
+using ArqApp.Operaciones;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -27,8 +28,26 @@ public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Progr
         builder.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Reloj)));
     }
 
-    /// Contexto nuevo en su propio scope: cada llamada simula otra request.
-    public AppDbContext NuevoDb() => Services.CreateScope().ServiceProvider.GetRequiredService<AppDbContext>();
+    /// Scope nuevo = una request simulada (un grupo de operaciones), firmada por `usuario` si se da.
+    public IServiceProvider Request(Guid? usuario = null)
+    {
+        var sp = Services.CreateScope().ServiceProvider;
+        sp.GetRequiredService<ContextoOperacion>().UsuarioId = usuario;
+        return sp;
+    }
+
+    public AppDbContext NuevoDb(Guid? usuario = null) => Request(usuario).GetRequiredService<AppDbContext>();
+
+    public async Task<Guid> CrearUsuario(string rol, string? nombre = null)
+    {
+        var email = $"{rol.ToLowerInvariant()}-{Guid.NewGuid():N}@arqapp.test";
+        using var scope = Services.CreateScope();
+        var um = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
+        var u = new Usuario { Id = Guid.NewGuid(), UserName = email, Email = email, Nombre = nombre ?? rol };
+        (await um.CreateAsync(u, Clave)).AssertOk();
+        (await um.AddToRoleAsync(u, rol)).AssertOk();
+        return u.Id;
+    }
 
     /// Cliente HTTPS (la cookie es Secure), con cookies y sin el header CSRF.
     public HttpClient ClienteSinCsrf() => CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = true });
@@ -36,14 +55,9 @@ public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Progr
     /// Crea un usuario con ese rol, inicia sesión y devuelve el cliente con el header CSRF puesto.
     public async Task<HttpClient> ClienteComo(string rol)
     {
-        var email = $"{rol.ToLowerInvariant()}-{Guid.NewGuid():N}@arqapp.test";
-        using (var scope = Services.CreateScope())
-        {
-            var um = scope.ServiceProvider.GetRequiredService<UserManager<Usuario>>();
-            var u = new Usuario { Id = Guid.NewGuid(), UserName = email, Email = email, Nombre = rol };
-            (await um.CreateAsync(u, Clave)).AssertOk();
-            (await um.AddToRoleAsync(u, rol)).AssertOk();
-        }
+        var id = await CrearUsuario(rol);
+        string email;
+        using (var db = NuevoDb()) email = db.Users.Single(u => u.Id == id).Email!;
         var c = ClienteSinCsrf();
         c.DefaultRequestHeaders.Add(CsrfHeaderMiddleware.Header, "1");
         (await c.PostAsJsonAsync("/api/auth/login", new { email, password = Clave })).EnsureSuccessStatusCode();
