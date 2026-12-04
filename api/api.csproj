@@ -16,4 +16,8 @@
     <PackageReference Include="Scalar.AspNetCore" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../catalog/tipos.json" Link="catalog/tipos.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -16,7 +16,7 @@ Requisitos: .NET SDK 11.0.100 y Docker Desktop.
 
 ```bash
 cp .env.example .env          # contraseña del PostgreSQL local
-docker compose up -d          # PostgreSQL 17
+docker compose up -d          # PostgreSQL 17 en el puerto 5433
 dotnet run --project api      # API; en desarrollo, la referencia de la API está en /scalar
 dotnet test arqapp.slnx       # pruebas (las de integración usan Docker)
 ```

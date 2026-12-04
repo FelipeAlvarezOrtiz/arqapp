@@ -1,4 +1,5 @@
 using ArqApp.Auth;
+using ArqApp.Catalogo;
 using System.Security.Claims;
 using ArqApp.Datos;
 using ArqApp.Operaciones;
@@ -11,6 +12,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
+builder.Services.AddSingleton(CatalogoTipos.Cargar(Path.Combine(AppContext.BaseDirectory, "catalog", "tipos.json")));
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Arqapp"))
     .UseSnakeCaseNamingConvention());
@@ -70,6 +72,7 @@ app.UseAuthorization();
 app.MapGet("/api/salud", () => new { estado = "ok" });
 app.MapAuth();
 app.MapUsuarios();
+app.MapCatalogo();
 
 app.Run();
 

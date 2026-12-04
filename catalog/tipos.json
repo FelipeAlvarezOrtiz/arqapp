@@ -1,0 +1,1042 @@
+{
+  "raiz": [
+    "web",
+    "api",
+    "gateway",
+    "broker",
+    "job",
+    "mailing",
+    "db",
+    "externo"
+  ],
+  "tipos": {
+    "web": {
+      "etiqueta": "Web",
+      "plural": "webs",
+      "color": "#5B6CF0",
+      "campoClave": "framework",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "framework",
+          "etiqueta": "Framework",
+          "control": "opcion",
+          "opciones": [
+            "Blazor Server",
+            "Blazor WASM",
+            "Angular",
+            "React"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "repo",
+          "etiqueta": "Repo",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "url",
+          "etiqueta": "URL",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "auth",
+          "etiqueta": "Autenticación",
+          "control": "opcion",
+          "opciones": [
+            "Entra ID",
+            "Login propio",
+            "Ninguna"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": [
+        "pagina",
+        "componenteui",
+        "servicioweb",
+        "modelo"
+      ]
+    },
+    "api": {
+      "etiqueta": "API",
+      "plural": "APIs",
+      "color": "#2E56D6",
+      "campoClave": "framework",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "framework",
+          "etiqueta": "Framework",
+          "control": "opcion",
+          "opciones": [
+            ".NET 11",
+            ".NET 10",
+            ".NET 8",
+            ".NET Framework 4.8",
+            "Node"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "repo",
+          "etiqueta": "Repo",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "url",
+          "etiqueta": "URL base",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "auth",
+          "etiqueta": "Autenticación",
+          "control": "opcion",
+          "opciones": [
+            "JWT",
+            "API key",
+            "mTLS",
+            "Ninguna"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "acceso",
+          "etiqueta": "Acceso a datos por defecto",
+          "control": "opcion",
+          "opciones": [
+            "EF Core",
+            "Dapper",
+            "ADO.NET"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": [
+        "endpoint",
+        "controller",
+        "servicio",
+        "repositorio",
+        "dto",
+        "entidad",
+        "cliente",
+        "worker"
+      ]
+    },
+    "gateway": {
+      "etiqueta": "Gateway",
+      "plural": "gateways",
+      "color": "#0F766E",
+      "campoClave": "producto",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "producto",
+          "etiqueta": "Producto",
+          "control": "opcion",
+          "opciones": [
+            "YARP",
+            "Ocelot",
+            "Azure APIM",
+            "Kong",
+            "NGINX"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "url",
+          "etiqueta": "URL pública",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": [
+        "ruta"
+      ]
+    },
+    "broker": {
+      "etiqueta": "Broker",
+      "plural": "brokers",
+      "color": "#C2410C",
+      "campoClave": "producto",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "producto",
+          "etiqueta": "Producto",
+          "control": "opcion",
+          "opciones": [
+            "RabbitMQ",
+            "Azure Service Bus",
+            "Kafka"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "vhost",
+          "etiqueta": "VHost",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": [
+        "exchange",
+        "cola"
+      ]
+    },
+    "job": {
+      "etiqueta": "Job / Worker",
+      "plural": "jobs",
+      "color": "#6B4FB3",
+      "campoClave": "trigger",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "trigger",
+          "etiqueta": "Trigger",
+          "control": "opcion",
+          "opciones": [
+            "Mensaje de cola",
+            "Cron",
+            "Manual"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "tec",
+          "etiqueta": "Tecnología",
+          "control": "opcion",
+          "opciones": [
+            "Worker Service",
+            "Hangfire",
+            "Azure Function",
+            "Tarea programada"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "repo",
+          "etiqueta": "Repo",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "mailing": {
+      "etiqueta": "Mailing",
+      "plural": "mailings",
+      "color": "#BE185D",
+      "campoClave": "proveedor",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "proveedor",
+          "etiqueta": "Proveedor",
+          "control": "opcion",
+          "opciones": [
+            "SMTP propio",
+            "SendGrid",
+            "Otro"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "remitente",
+          "etiqueta": "Remitente",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host / API",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": [
+        "plantilla"
+      ]
+    },
+    "db": {
+      "etiqueta": "Base de datos",
+      "plural": "BDs",
+      "color": "#B4322C",
+      "campoClave": "motor",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "motor",
+          "etiqueta": "Motor",
+          "control": "opcion",
+          "opciones": [
+            "Oracle",
+            "SQL Server",
+            "PostgreSQL"
+          ],
+          "obligatorio": true
+        }
+      ],
+      "hijos": [
+        "tabla",
+        "vista",
+        "procedure",
+        "package",
+        "function",
+        "dbjob",
+        "secuencia",
+        "trigger"
+      ]
+    },
+    "externo": {
+      "etiqueta": "Externo",
+      "plural": "externos",
+      "color": "#64748B",
+      "campoClave": "proveedor",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "proveedor",
+          "etiqueta": "Proveedor",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "docs",
+          "etiqueta": "URL documentación",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "contacto",
+          "etiqueta": "Contacto",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "tabla": {
+      "etiqueta": "Tabla",
+      "plural": "tablas",
+      "color": "#B4322C",
+      "campoClave": null,
+      "forma": "tbl",
+      "campos": [
+        {
+          "clave": "columnas",
+          "etiqueta": "Columnas (una por línea: NOMBRE tipo)",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "vista": {
+      "etiqueta": "Vista",
+      "plural": "vistas",
+      "color": "#D9534F",
+      "campoClave": null,
+      "forma": "tbl",
+      "campos": [
+        {
+          "clave": "columnas",
+          "etiqueta": "Columnas",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "origen",
+          "etiqueta": "Tablas de origen",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "procedure": {
+      "etiqueta": "Procedure",
+      "plural": "procedures",
+      "color": "#9A3412",
+      "campoClave": null,
+      "forma": null,
+      "campos": [
+        {
+          "clave": "parametros",
+          "etiqueta": "Parámetros (uno por línea)",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "function": {
+      "etiqueta": "Function",
+      "plural": "functions",
+      "color": "#C2410C",
+      "campoClave": "retorna",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "parametros",
+          "etiqueta": "Parámetros",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "retorna",
+          "etiqueta": "Retorna",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "package": {
+      "etiqueta": "Package",
+      "plural": "packages",
+      "color": "#7C2D12",
+      "campoClave": null,
+      "forma": null,
+      "campos": [],
+      "hijos": [
+        "procedure",
+        "function"
+      ]
+    },
+    "dbjob": {
+      "etiqueta": "Job de BD",
+      "plural": "jobs de BD",
+      "color": "#6B4FB3",
+      "campoClave": "horario",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "horario",
+          "etiqueta": "Horario",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "ejecuta",
+          "etiqueta": "Ejecuta",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "secuencia": {
+      "etiqueta": "Secuencia",
+      "plural": "secuencias",
+      "color": "#64748B",
+      "campoClave": null,
+      "forma": null,
+      "campos": [
+        {
+          "clave": "inicio",
+          "etiqueta": "Inicio",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "trigger": {
+      "etiqueta": "Trigger",
+      "plural": "triggers",
+      "color": "#64748B",
+      "campoClave": "evento",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "evento",
+          "etiqueta": "Evento (ej: BEFORE INSERT)",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "tabla",
+          "etiqueta": "Tabla",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "endpoint": {
+      "etiqueta": "Endpoint",
+      "plural": "endpoints",
+      "color": "#2E56D6",
+      "campoClave": null,
+      "forma": "ep",
+      "campos": [
+        {
+          "clave": "method",
+          "etiqueta": "Método",
+          "control": "opcion",
+          "opciones": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE"
+          ],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "controller": {
+      "etiqueta": "Controller",
+      "plural": "controllers",
+      "color": "#3B5BDB",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "base",
+          "etiqueta": "Ruta base",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Acciones",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "servicio": {
+      "etiqueta": "Servicio",
+      "plural": "servicios",
+      "color": "#4C6EF5",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "atributos",
+          "etiqueta": "Dependencias",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "repositorio": {
+      "etiqueta": "Repositorio",
+      "plural": "repositorios",
+      "color": "#1971C2",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "atributos",
+          "etiqueta": "Dependencias",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "entidad": {
+      "etiqueta": "Entidad",
+      "plural": "entidades",
+      "color": "#0B7285",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "atributos",
+          "etiqueta": "Propiedades",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "dto": {
+      "etiqueta": "DTO",
+      "plural": "DTOs",
+      "color": "#5F3DC4",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "atributos",
+          "etiqueta": "Campos (nombre: tipo)",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "cliente": {
+      "etiqueta": "Cliente HTTP",
+      "plural": "clientes HTTP",
+      "color": "#0F766E",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "apunta",
+          "etiqueta": "Apunta a",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "worker": {
+      "etiqueta": "Background job",
+      "plural": "background jobs",
+      "color": "#6B4FB3",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "horario",
+          "etiqueta": "Horario o trigger",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "pagina": {
+      "etiqueta": "Página",
+      "plural": "páginas",
+      "color": "#5B6CF0",
+      "campoClave": "ruta",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "ruta",
+          "etiqueta": "Ruta",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "auth",
+          "etiqueta": "Requiere login",
+          "control": "opcion",
+          "opciones": [
+            "Sí",
+            "No"
+          ],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "componenteui": {
+      "etiqueta": "Componente UI",
+      "plural": "componentes UI",
+      "color": "#7048E8",
+      "campoClave": null,
+      "forma": null,
+      "campos": [
+        {
+          "clave": "parametros",
+          "etiqueta": "Parámetros",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "servicioweb": {
+      "etiqueta": "Servicio",
+      "plural": "servicios",
+      "color": "#4C6EF5",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "metodos",
+          "etiqueta": "Métodos",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "modelo": {
+      "etiqueta": "Modelo",
+      "plural": "modelos",
+      "color": "#5F3DC4",
+      "campoClave": null,
+      "forma": "uml",
+      "campos": [
+        {
+          "clave": "atributos",
+          "etiqueta": "Propiedades",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "exchange": {
+      "etiqueta": "Exchange",
+      "plural": "exchanges",
+      "color": "#C2410C",
+      "campoClave": "tipo",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "tipo",
+          "etiqueta": "Tipo",
+          "control": "opcion",
+          "opciones": [
+            "direct",
+            "topic",
+            "fanout",
+            "headers"
+          ],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "cola": {
+      "etiqueta": "Cola",
+      "plural": "colas",
+      "color": "#EA580C",
+      "campoClave": null,
+      "forma": null,
+      "campos": [
+        {
+          "clave": "durable",
+          "etiqueta": "Durable",
+          "control": "opcion",
+          "opciones": [
+            "Sí",
+            "No"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "dlq",
+          "etiqueta": "Cola de errores (DLQ)",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "mensaje",
+          "etiqueta": "Mensaje (DTO)",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        }
+      ],
+      "hijos": []
+    },
+    "plantilla": {
+      "etiqueta": "Plantilla",
+      "plural": "plantillas",
+      "color": "#BE185D",
+      "campoClave": "formato",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "formato",
+          "etiqueta": "Formato",
+          "control": "opcion",
+          "opciones": [
+            "HTML",
+            "XSL-FO (FOP)",
+            "Texto plano"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "motor",
+          "etiqueta": "Motor de render",
+          "control": "opcion",
+          "opciones": [
+            "Scriban",
+            "Razor",
+            "Handlebars",
+            "XSLT + Apache FOP",
+            "Reemplazo simple"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "origen",
+          "etiqueta": "De dónde se obtiene",
+          "control": "opcion",
+          "opciones": [
+            "Archivo en repo",
+            "Campo de BD",
+            "Servicio externo"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "ubicacion",
+          "etiqueta": "Ruta, URL o clave",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "salida",
+          "etiqueta": "Salida",
+          "control": "opcion",
+          "opciones": [
+            "Cuerpo del correo",
+            "Adjunto PDF",
+            "Cuerpo + adjunto PDF"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "asunto",
+          "etiqueta": "Asunto",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "variables",
+          "etiqueta": "Variables (nombre ← origen)",
+          "control": "area",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    },
+    "ruta": {
+      "etiqueta": "Ruta",
+      "plural": "rutas",
+      "color": "#0F766E",
+      "campoClave": "publica",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "publica",
+          "etiqueta": "Ruta pública",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": true
+        },
+        {
+          "clave": "politica",
+          "etiqueta": "Política",
+          "control": "opcion",
+          "opciones": [
+            "Ninguna",
+            "Rate limit",
+            "Auth",
+            "CORS"
+          ],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
+    }
+  },
+  "camposPorMotor": {
+    "Oracle": [
+      {
+        "clave": "host",
+        "etiqueta": "Host",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "puerto",
+        "etiqueta": "Puerto",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": false
+      },
+      {
+        "clave": "sid",
+        "etiqueta": "SID / ServiceName",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "esquema",
+        "etiqueta": "Esquema",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      }
+    ],
+    "SQL Server": [
+      {
+        "clave": "servidor",
+        "etiqueta": "Servidor\\instancia",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "basedatos",
+        "etiqueta": "Base de datos",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "auth",
+        "etiqueta": "Autenticación",
+        "control": "opcion",
+        "opciones": [
+          "Windows",
+          "SQL"
+        ],
+        "obligatorio": false
+      }
+    ],
+    "PostgreSQL": [
+      {
+        "clave": "host",
+        "etiqueta": "Host",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "puerto",
+        "etiqueta": "Puerto",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": false
+      },
+      {
+        "clave": "basedatos",
+        "etiqueta": "Base de datos",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": true
+      },
+      {
+        "clave": "esquema",
+        "etiqueta": "Esquema",
+        "control": "texto",
+        "opciones": [],
+        "obligatorio": false
+      }
+    ]
+  }
+}
