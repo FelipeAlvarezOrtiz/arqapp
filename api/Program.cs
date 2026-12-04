@@ -20,6 +20,7 @@ builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
 builder.Services.AddScoped<Vigencia>();
 builder.Services.AddScoped<Copiador>();
+builder.Services.AddScoped<Mezcla>();
 builder.Services.AddScoped<ArqApp.Negocio.CatalogoGlobal.Candidatas>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddHandlers();
