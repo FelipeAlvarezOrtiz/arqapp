@@ -232,6 +232,22 @@ public sealed class ActualizarTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Actualizar_RetiradaEnDesplegado_NoBorraSiTengoPasosHaciaElla()
+    {
+        var b = await Aurora();
+        var ep = await En(b.A, b.Ep.PiezaId);
+        var tabla = await En(b.A, b.Tabla.PiezaId);
+        await _e.Relacion(b.A, ep.Id, tabla.Id, "datos", orden: 2); // paso nuevo hacia POLIZA
+        await Tocar(b.B, b.Tabla.PiezaId, x => x.EstadoCambio = EstadoCambio.Baja);
+        await Desplegar(b.B);
+
+        var conflictos = (await Plan(b.C, b.A))["conflictos"]!.AsArray();
+        Assert.Contains(conflictos, x => x!["piezaId"]!.GetValue<Guid>() == b.Tabla.PiezaId && x["desplegada"] is null);
+        Assert.Equal(HttpStatusCode.Conflict, (await Actualizar(b.C, b.A)).StatusCode);
+        Assert.Contains(await Relaciones(b.A), r => r.OrigenId == ep.Id && r.DestinoId == tabla.Id && r.Orden == 2);
+    }
+
+    [Fact]
     public async Task Actualizar_RelacionesPropias_CuentanComoTocado()
     {
         var b = await Aurora();

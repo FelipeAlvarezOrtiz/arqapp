@@ -90,12 +90,13 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
             rels.Where(r => r.OrigenId == x.Id).Select(r => new FotoRelacion(piezaDe[r.DestinoId], r.Tipo, r.Orden, r.Props, r.EstadoCambio))
                 .OrderBy(r => r.DestinoPieza).ThenBy(r => r.Tipo, StringComparer.Ordinal).ThenBy(r => r.Orden).ToList());
 
-        // Antes de borrar una pieza retirada, también cuenta como mío lo que cambié debajo de ella.
+        // Antes de borrar una pieza retirada, también cuenta como mío lo que cambié debajo de ella y los pasos míos que llegan a ella.
         bool SubarbolTocado(Guid id)
         {
-            var sub = Subarbol(id, propios).Skip(1).ToList();
-            return propios.Any(x => sub.Contains(x.Id) && x.EstadoCambio != EstadoCambio.Existente)
-                || relsPropias.Any(r => sub.Contains(r.OrigenId) && r.EstadoCambio != EstadoCambio.Existente);
+            var conRaiz = Subarbol(id, propios);
+            var sinRaiz = conRaiz.Skip(1).ToList();
+            return propios.Any(x => sinRaiz.Contains(x.Id) && x.EstadoCambio != EstadoCambio.Existente)
+                || relsPropias.Any(r => r.EstadoCambio != EstadoCambio.Existente && (sinRaiz.Contains(r.OrigenId) || conRaiz.Contains(r.DestinoId)));
         }
 
         var pasos = new List<Paso>();
