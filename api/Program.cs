@@ -1,6 +1,8 @@
 using ArqApp.Auth;
 using ArqApp.Catalogo;
 using ArqApp.Negocio.Comun;
+using ArqApp.Negocio.Disenos;
+using ArqApp.Negocio.Proyectos;
 using System.Security.Claims;
 using ArqApp.Datos;
 using ArqApp.Operaciones;
@@ -14,6 +16,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
 builder.Services.AddScoped<Vigencia>();
+builder.Services.AddScoped<Copiador>();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddHandlers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ManejadorConcurrencia>();
@@ -79,6 +83,8 @@ app.MapGet("/api/salud", () => new { estado = "ok" });
 app.MapAuth();
 app.MapUsuarios();
 app.MapCatalogo();
+app.MapProyectos();
+app.MapDisenos();
 
 app.Run();
 

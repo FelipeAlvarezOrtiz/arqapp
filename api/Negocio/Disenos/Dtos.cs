@@ -1,0 +1,19 @@
+using System.Text.Json.Nodes;
+using ArqApp.Datos;
+
+namespace ArqApp.Negocio.Disenos;
+
+public sealed record ProyectoRef(Guid Id, string Nombre);
+
+public sealed record DeployDto(Guid Id, Guid ProyectoId, string? Codigo, string Nombre, string? Objetivo, EstadoDeploy Estado, DateOnly Fecha,
+    DateTimeOffset? DesplegadoEn, uint Version);
+
+public sealed record ComponenteDto(Guid Id, Guid PiezaId, Guid? BaseId, Guid? ParentId, string Tipo, string Nombre, string? Descripcion,
+    EstadoCambio EstadoCambio, JsonObject Props, Guid? AsignadoA, int Orden, uint Version, ProyectoRef ProyectoDueno);
+
+public sealed record RelacionDto(Guid Id, Guid OrigenId, Guid DestinoId, string Tipo, int? Orden, JsonObject Props, EstadoCambio EstadoCambio, uint Version);
+
+public sealed record VistaDto(Guid Id, Guid? ComponenteId, JsonObject Layout, uint Version);
+
+public sealed record DisenoDetalle(DeployDto Deploy, IReadOnlyList<ComponenteDto> Componentes, IReadOnlyList<RelacionDto> Relaciones,
+    IReadOnlyList<VistaDto> Vistas, bool Desactualizado, IReadOnlyDictionary<Guid, string[]> Pendientes);
