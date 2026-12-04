@@ -2,6 +2,7 @@ using ArqApp.Auth;
 using ArqApp.Catalogo;
 using ArqApp.Negocio.Comun;
 using ArqApp.Negocio.Disenos;
+using ArqApp.Negocio.Edicion;
 using ArqApp.Negocio.Proyectos;
 using System.Security.Claims;
 using ArqApp.Datos;
@@ -85,6 +86,7 @@ app.MapUsuarios();
 app.MapCatalogo();
 app.MapProyectos();
 app.MapDisenos();
+app.MapEdicion();
 
 app.Run();
 
