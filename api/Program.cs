@@ -1,4 +1,6 @@
+using ArqApp.Auth;
 using ArqApp.Datos;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -9,17 +11,54 @@ builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Arqapp"))
     .UseSnakeCaseNamingConvention());
 
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddIdentityCore<Usuario>(o =>
+    {
+        o.User.RequireUniqueEmail = true;
+        o.Lockout.MaxFailedAccessAttempts = 5;
+        o.Lockout.AllowedForNewUsers = true;
+    })
+    .AddRoles<IdentityRole<Guid>>()
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager();
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "arqapp.sesion";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    // Es una API: responder con códigos, no redirigir a una página de login.
+    o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Editor))
+    .AddPolicy(Politicas.Administrar, p => p.RequireRole(Roles.Administrador));
+
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    if (app.Environment.IsDevelopment())
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+    foreach (var rol in Roles.Todos)
+        if (!await rm.RoleExistsAsync(rol)) await rm.CreateAsync(new IdentityRole<Guid>(rol));
+}
 
 if (app.Environment.IsDevelopment())
 {
-    using (var scope = app.Services.CreateScope())
-        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
 
+app.UseMiddleware<CsrfHeaderMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/api/salud", () => new { estado = "ok" });
+app.MapAuth();
+app.MapUsuarios();
 
 app.Run();
 
