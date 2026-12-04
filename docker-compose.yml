@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: arqapp
+      POSTGRES_USER: arqapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-arqapp_local}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
