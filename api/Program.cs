@@ -2,6 +2,7 @@ using ArqApp.Auth;
 using ArqApp.Catalogo;
 using ArqApp.Negocio.Comun;
 using ArqApp.Negocio.Disenos;
+using ArqApp.Negocio.CatalogoGlobal;
 using ArqApp.Negocio.Edicion;
 using ArqApp.Negocio.Proyectos;
 using System.Security.Claims;
@@ -18,6 +19,7 @@ builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
 builder.Services.AddScoped<Vigencia>();
 builder.Services.AddScoped<Copiador>();
+builder.Services.AddScoped<ArqApp.Negocio.CatalogoGlobal.Candidatas>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddHandlers();
 builder.Services.AddProblemDetails();
@@ -87,6 +89,7 @@ app.MapCatalogo();
 app.MapProyectos();
 app.MapDisenos();
 app.MapEdicion();
+app.MapCatalogoGlobal();
 
 app.Run();
 
