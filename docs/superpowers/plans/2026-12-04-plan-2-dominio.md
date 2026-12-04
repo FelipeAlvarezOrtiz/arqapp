@@ -20,6 +20,7 @@
 - **Normalización de nombres** (duplicados y disputas): `trim`, minúsculas y espacios internos colapsados. En endpoints, `"{METHOD} {ruta}"` con METHOD en mayúsculas desde `props.method` (por defecto `GET`).
 - Las consultas sobre `props` (host, method) se hacen en memoria sobre conjuntos ya filtrados.
 - Sin ambientes ni snapshot (spec §5.2).
+- **Contratos con nombre:** todo endpoint recibe y devuelve `record`s con nombre (en `api/Endpoints/Contratos.cs`), mediante `TypedResults` y con `Produces`/`ProducesProblem` cuando hay varios códigos. No se devuelven objetos anónimos: el plan 4 genera el cliente de Angular desde el OpenAPI y necesita esquemas. Los nombres de propiedades JSON son los camelCase que aparecen en este plan.
 
 ## Review Focus
 
@@ -207,7 +208,7 @@ Expected: PASS.
 
 **Interfaces:**
 - Consumes: `Vigencia`, `Copiador`, `Normalizar`.
-- Produces: `sealed class CatalogoGlobal(AppDbContext db, Vigencia v, Copiador c)`.
+- Produces: `sealed class CatalogoGlobal(AppDbContext db, Vigencia v, Copiador c)` con `BuscarAsync(texto, tipo)`, `DuplicadosAsync(deployId, tipo, nombre, parentId, method)` y `AgregarDesdeCatalogoAsync(deployId, piezaId) → componenteId`, los tres públicos porque el plan 3 (`cargar_lote`) los reusa.
   - `GET /api/catalogo/piezas?texto=&tipo=` → `[{piezaId, tipo, nombre, descripcion, ruta: [nombres de los padres], proyectoDueno: {id, nombre}, origen: "vigente"|"diseno", deploy: {id, codigo}?}]`. Busca en las versiones vigentes no retiradas y en los componentes `Nuevo` de diseños abiertos. El texto se compara normalizado y por `Contains` contra el nombre normalizado y la descripción en minúsculas. Máximo 50 resultados, ordenados por nombre.
   - `GET /api/deploys/{id}/duplicados?tipo=&nombre=&parentId=&method=` → la misma forma. Mismo tipo y mismo nombre normalizado. Si hay `parentId`, solo se consideran las piezas cuyo padre es la **misma pieza** que la del `parentId` (por eso dos `GET /{id}` en APIs distintas no son duplicados). Se excluyen las piezas del propio diseño.
   - `POST /api/deploys/{id}/desde-catalogo {piezaId}` → 201 `{componenteId}`. Copia vía `Copiador`:
@@ -379,6 +380,8 @@ Expected: PASS.
   - **Proyecto "Siniestros"** (AsIs), con DEPLOY-0102 desplegado: `siniestros-api` › `POST /siniestros` → **referencia vía catálogo** a `GET /polizas/{id}` de Emisión.
   - **Diseños abiertos en paralelo:** DEPLOY-0103 de Emisión (Borrador, Ana), que modifica `GET /polizas/{id}` (agrega un campo), y DEPLOY-0104 de Siniestros (Borrador, Beto), que también lo modifica. Así ambos muestran el brillo amarillo.
   - Un endpoint `GET /polizas/legacy` dado de baja en DEPLOY-0103, para mostrar el rojo tachado.
+  - **Todos los campos obligatorios del catálogo llenos** (`framework`, `repo`, `motor`, `columnas`…, con URLs de repo ficticias `https://git.andina.demo/...`), y DEPLOY-0103 con código. Así se puede aprobar sin pendientes; los planes 4 y 5 lo usan en la demo y en el golden del paquete.
+  - Una tabla `POLIZA_HIST` **Modificada** en DEPLOY-0103 (agrega una columna), para que el paquete del plan 5 tenga DDL.
 
 - [ ] **Step 1: Escribir la prueba que falla** — `Semilla_ArmaElEscenarioDeLaDemo`:
   - 2 proyectos;
