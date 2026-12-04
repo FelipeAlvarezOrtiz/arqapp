@@ -1,5 +1,6 @@
 using ArqApp.Auth;
 using ArqApp.Catalogo;
+using ArqApp.Negocio.Comun;
 using System.Security.Claims;
 using ArqApp.Datos;
 using ArqApp.Operaciones;
@@ -12,6 +13,10 @@ builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
+builder.Services.AddScoped<Vigencia>();
+builder.Services.AddHandlers();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ManejadorConcurrencia>();
 builder.Services.AddSingleton(CatalogoTipos.Cargar(Path.Combine(AppContext.BaseDirectory, "catalog", "tipos.json")));
 builder.Services.AddDbContext<AppDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Arqapp"))
@@ -58,6 +63,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
+app.UseExceptionHandler();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
 app.Use((ctx, next) =>
