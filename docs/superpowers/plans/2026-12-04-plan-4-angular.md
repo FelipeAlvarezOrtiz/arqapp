@@ -29,6 +29,17 @@
 4. **El layout de un nodo nuevo sin posición** se ordena solo, se guarda una vez, y no pisa posiciones que ya existen. *(Task 5: `layout.spec.ts`)*
 5. **La clave de Syncfusion no aparece en ningún archivo versionado:** `git grep -i "ngo9\|@32"` y `git grep SYNCFUSION_LICENSE` muestran solo el script y la documentación. *(Task 2, Step 6)*
 
+
+## Pendientes heredados del plan 2 (revisión final)
+
+Resolver al empezar el plan 4 (son de la API, pero el cliente los nota):
+- Tipar el 409 de `POST /api/deploys/{id}/actualizar` (`ProblemaActualizacion` con `Conflicto[]`), como ya se hizo con el 422 de aprobar.
+- Deshacer queda bloqueado por cualquier cambio de estado, incluso Borrador→EnRevision: acotarlo a cuando el estado restaurado sería Aprobado/EnImplementacion/Desplegado.
+- Restaurar un componente heredado no restaura sus relaciones (quedan en Baja; se restauran una a una o con deshacer). La UI debe mostrarlo.
+- `EditarComponente` no permite limpiar `AsignadoA` ni `Descripcion` (null = sin cambio).
+- `ListarProyectos.Abiertos` incluye Aprobado/EnImplementacion; el spec llama "abierto" solo a Borrador/EnRevision. Renombrar el campo antes de generar el cliente si molesta.
+- El Dockerfile debe incluir tzdata (`Calendario` usa America/Santiago).
+
 ---
 
 ### Task 1: El contrato y los endpoints que faltan en la API
