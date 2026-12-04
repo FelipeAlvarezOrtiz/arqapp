@@ -172,4 +172,82 @@ public sealed class OperacionesTests(PostgresFixture pg) : IAsyncLifetime
         await Crear(_a, "a");
         Assert.Equal(EstadoResultado.NadaQueHacer, (await DeshacerComo(_b)).Estado);
     }
+
+    // ---- Hallazgos de la revisión final ----
+
+    [Fact]
+    public async Task Deshacer_NoReviveCambioDeshechoPorRehacerAjeno()
+    {
+        var id = await Crear(_a, "original");
+        await Renombrar(_a, id, "de-ana");
+        using (var db = _f.NuevoDb(_b))
+        {
+            (await db.Componentes.SingleAsync(x => x.Id == id)).Descripcion = "de-beto";
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(EstadoResultado.Hecho, (await DeshacerComo(_b)).Estado);
+        Assert.Equal(EstadoResultado.Hecho, (await DeshacerComo(_a)).Estado); // vuelve a "original"
+        var r = await RehacerComo(_b); // su foto incluye "de-ana": no debe revivirla
+        Assert.Equal(EstadoResultado.Rechazado, r.Estado);
+        using var db2 = _f.NuevoDb();
+        Assert.Equal("original", (await db2.Componentes.SingleAsync(x => x.Id == id)).Nombre);
+    }
+
+    [Fact]
+    public async Task Deshacer_ConDependienteAjeno_SeRechaza()
+    {
+        var c = await Crear(_a, "api");
+        using (var db = _f.NuevoDb(_b))
+        {
+            var d = Nuevo("web");
+            db.AddRange(d, new Relacion { Id = Guid.NewGuid(), DeployId = _deploy, OrigenId = d.Id, DestinoId = c, Tipo = "rest", EstadoCambio = EstadoCambio.Nuevo });
+            await db.SaveChangesAsync();
+        }
+        var r = await DeshacerComo(_a);
+        Assert.Equal(EstadoResultado.Rechazado, r.Estado);
+        using var db2 = _f.NuevoDb();
+        Assert.True(await db2.Componentes.AnyAsync(x => x.Id == c));
+    }
+
+    [Fact]
+    public async Task Deshacer_DeployCerrado_SeRechaza()
+    {
+        var id = await Crear(_a, "api");
+        using (var db = _f.NuevoDb(_b))
+        {
+            (await db.Deploys.SingleAsync(x => x.Id == _deploy)).Estado = EstadoDeploy.Desplegado;
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(EstadoResultado.Rechazado, (await DeshacerComo(_a)).Estado);
+        using var db2 = _f.NuevoDb();
+        Assert.True(await db2.Componentes.AnyAsync(x => x.Id == id));
+    }
+
+    [Fact]
+    public async Task Deshacer_CreacionDeDeploy_SeRechaza()
+    {
+        var c = await _f.CrearUsuario(Roles.Editor, "Carla");
+        Guid nuevo;
+        using (var db = _f.NuevoDb(c))
+        {
+            var proyecto = await db.Deploys.Where(x => x.Id == _deploy).Select(x => x.ProyectoId).SingleAsync();
+            var d = new Deploy { Id = Guid.NewGuid(), ProyectoId = proyecto, Nombre = "Sprint 2", Fecha = new DateOnly(2026, 12, 5), CreadoEn = _f.Reloj.GetUtcNow() };
+            db.Add(d);
+            await db.SaveChangesAsync();
+            nuevo = d.Id;
+        }
+        var r = await _f.Request(c).GetRequiredService<Deshacer>().DeshacerAsync(nuevo, c);
+        Assert.Equal(EstadoResultado.Rechazado, r.Estado);
+        using var db2 = _f.NuevoDb();
+        Assert.True(await db2.Deploys.AnyAsync(x => x.Id == nuevo));
+    }
+
+    [Fact]
+    public async Task Deshacer_ConRelojDeAltaPrecision_Funciona()
+    {
+        var id = await Crear(_a, "a");
+        _f.Reloj.Advance(TimeSpan.FromTicks(1_234_567)); // fracción bajo el microsegundo, como TimeProvider.System
+        await Renombrar(_a, id, "b");
+        Assert.Equal(EstadoResultado.Hecho, (await DeshacerComo(_a)).Estado);
+    }
 }

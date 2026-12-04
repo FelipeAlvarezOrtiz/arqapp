@@ -20,7 +20,16 @@ public static class RegistroOperaciones
 
     public static readonly IReadOnlyDictionary<string, Type> Tipos = Auditadas.ToDictionary(kv => kv.Value, kv => kv.Key);
 
-    private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+    private static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(), new InstanteEnMicrosegundos() } };
+
+    /// timestamptz guarda microsegundos; TimeProvider da 100 ns. Sin truncar, una foto nunca coincidiría con lo leído de la BD.
+    private sealed class InstanteEnMicrosegundos : JsonConverter<DateTimeOffset>
+    {
+        public override DateTimeOffset Read(ref Utf8JsonReader r, Type t, JsonSerializerOptions o) => r.GetDateTimeOffset();
+
+        public override void Write(Utf8JsonWriter w, DateTimeOffset v, JsonSerializerOptions o) =>
+            w.WriteStringValue(v.AddTicks(-(v.Ticks % 10)));
+    }
 
     // xmin lo maneja PostgreSQL; nunca se restaura.
     private static IEnumerable<Microsoft.EntityFrameworkCore.Metadata.IProperty> Propiedades(EntityEntry e) =>
