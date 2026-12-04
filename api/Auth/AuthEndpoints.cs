@@ -22,16 +22,17 @@ public static class AuthEndpoints
             try
             {
                 await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-                if (await db.Users.AnyAsync()) return Results.Conflict(new { error = "Ya existe una cuenta. Pide a un Administrador que te cree una." });
+                if (await db.Users.AnyAsync()) return Results.Problem("Ya existe una cuenta. Pide a un Administrador que te cree una.", statusCode: StatusCodes.Status409Conflict);
                 var u = new Usuario { Id = Guid.NewGuid(), UserName = c.Email, Email = c.Email, Nombre = c.Nombre };
                 var r = await um.CreateAsync(u, c.Password);
                 if (!r.Succeeded) return Results.ValidationProblem(r.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
-                await um.AddToRoleAsync(u, Roles.Administrador);
+                var rol = await um.AddToRoleAsync(u, Roles.Administrador);
+                if (!rol.Succeeded) return Results.ValidationProblem(rol.Errors.ToDictionary(e => e.Code, e => new[] { e.Description })); // la transacción se revierte al salir
                 await tx.CommitAsync();
             }
             catch (Exception e) when ((e as PostgresException ?? e.InnerException as PostgresException)?.SqlState is PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.UniqueViolation)
             {
-                return Results.Conflict(); // otra primera cuenta ganó la carrera
+                return Results.Problem("Ya existe una cuenta. Pide a un Administrador que te cree una.", statusCode: StatusCodes.Status409Conflict); // otra primera cuenta ganó la carrera
             }
             return Results.Created("/api/auth/yo", null);
         });

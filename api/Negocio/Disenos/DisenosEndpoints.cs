@@ -1,5 +1,6 @@
 using ArqApp.Auth;
 using ArqApp.Negocio.Comun;
+using ArqApp.Operaciones;
 
 namespace ArqApp.Negocio.Disenos;
 
@@ -23,5 +24,20 @@ public static class DisenosEndpoints
                 (await h.Handle(id, c, ct)).ToHttp())
             .RequireAuthorization(Politicas.Editar)
             .Produces(204).ProducesProblem(404).ProducesProblem(409);
+
+        g.MapPost("/deploys/{id:guid}/estado", async (Guid id, CambiarEstado.CambiarEstadoCommand c, CambiarEstado.Handler h, CancellationToken ct) =>
+                (await h.Handle(id, c, ct)).ToHttp())
+            .RequireAuthorization(Politicas.Editar)
+            .Produces(204).ProducesProblem(404).ProducesProblem(409).ProducesProblem(422);
+
+        g.MapPost("/deploys/{id:guid}/deshacer", async (Guid id, DeshacerCambio.Handler h, CancellationToken ct) =>
+                (await h.Handle(id, ct)).ToHttp())
+            .RequireAuthorization(Politicas.Editar)
+            .Produces<ResultadoDeshacer>().ProducesProblem(409);
+
+        g.MapPost("/deploys/{id:guid}/rehacer", async (Guid id, RehacerCambio.Handler h, CancellationToken ct) =>
+                (await h.Handle(id, ct)).ToHttp())
+            .RequireAuthorization(Politicas.Editar)
+            .Produces<ResultadoDeshacer>().ProducesProblem(409);
     }
 }
