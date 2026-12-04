@@ -28,6 +28,12 @@ public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Progr
         builder.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Reloj)));
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing) NpgsqlConnection.ClearAllPools(); // cada factory deja conexiones en pool; sin esto se agota max_connections
+    }
+
     /// Scope nuevo = una request simulada (un grupo de operaciones), firmada por `usuario` si se da.
     public IServiceProvider Request(Guid? usuario = null)
     {

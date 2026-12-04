@@ -3,6 +3,7 @@ using ArqApp.Catalogo;
 using ArqApp.Negocio.Comun;
 using ArqApp.Negocio.Disenos;
 using ArqApp.Negocio.CatalogoGlobal;
+using ArqApp.Negocio.Coordinacion;
 using ArqApp.Negocio.Edicion;
 using ArqApp.Negocio.Proyectos;
 using System.Security.Claims;
@@ -90,6 +91,7 @@ app.MapProyectos();
 app.MapDisenos();
 app.MapEdicion();
 app.MapCatalogoGlobal();
+app.MapCoordinacion();
 
 app.Run();
 
