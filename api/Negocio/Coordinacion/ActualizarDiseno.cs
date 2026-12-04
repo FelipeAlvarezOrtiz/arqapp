@@ -23,10 +23,9 @@ public sealed class ActualizarDiseno
             if (d.Estado is EstadoDeploy.Aprobado or EstadoDeploy.EnImplementacion && (await mezcla.PlanAsync(deployId)).Conflictos.Count > 0)
                 return Result<Unit>.Conflict("Hay conflictos: reabre el diseño para resolverlos.");
 
-            var sinResolver = await mezcla.AplicarAsync(deployId, res);
-            if (sinResolver.Count > 0) return Result<Unit>.Conflict("Hay conflictos sin resolver.", sinResolver);
-            await db.SaveChangesAsync(ct);
-            return Result<Unit>.Success(Unit.Value);
+            var r = await mezcla.AplicarAsync(deployId, res);
+            if (r.IsSuccess) await db.SaveChangesAsync(ct);
+            return r;
         }
     }
 }

@@ -13,7 +13,7 @@ public static class DisenosEndpoints
         g.MapPost("/proyectos/{id:guid}/disenos", async (Guid id, CrearDiseno.CrearDisenoCommand c, CrearDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp(r => TypedResults.Created($"/api/deploys/{r.DisenoId}", r)))
             .RequireAuthorization(Politicas.Editar)
-            .Produces<CrearDiseno.CrearDisenoResponse>(201).ProducesProblem(404);
+            .Produces<CrearDiseno.CrearDisenoResponse>(201).ProducesProblem(400).ProducesProblem(404);
 
         g.MapGet("/deploys/{id:guid}", async (Guid id, ObtenerDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, ct)).ToHttp())
@@ -23,12 +23,12 @@ public static class DisenosEndpoints
         g.MapPatch("/deploys/{id:guid}", async (Guid id, ActualizarDatosDiseno.ActualizarDatosDisenoCommand c, ActualizarDatosDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp())
             .RequireAuthorization(Politicas.Editar)
-            .Produces(204).ProducesProblem(404).ProducesProblem(409);
+            .Produces(204).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         g.MapPost("/deploys/{id:guid}/estado", async (Guid id, CambiarEstado.CambiarEstadoCommand c, CambiarEstado.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp())
             .RequireAuthorization(Politicas.Editar)
-            .Produces(204).ProducesProblem(404).ProducesProblem(409).ProducesProblem(422);
+            .Produces(204).ProducesProblem(404).ProducesProblem(409).Produces<ProblemaAprobacion>(422, "application/problem+json");
 
         g.MapPost("/deploys/{id:guid}/deshacer", async (Guid id, DeshacerCambio.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, ct)).ToHttp())

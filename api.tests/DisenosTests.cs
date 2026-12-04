@@ -114,6 +114,38 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CrearDiseno_NoPierdePasosDeVersionAjena()
+    {
+        var b = await Aurora();
+        // Siniestros usa GET /polizas/{id} de AURORA y despliega.
+        var sini = await _e.Proyecto("Siniestros");
+        var ds = await _e.Deploy(sini, EstadoDeploy.Desplegado, T.AddHours(1));
+        var api = await _e.Componente(ds, "api", "polizas-api", pieza: b.Api.PiezaId, baseId: b.Api.Id, estado: EstadoCambio.Existente);
+        var ep = await _e.Componente(ds, "endpoint", "/polizas/{id}", parent: api.Id, pieza: b.Endpoint.PiezaId, baseId: b.Endpoint.Id, estado: EstadoCambio.Existente);
+        var bd = await _e.Componente(ds, "db", "aurora-db", pieza: b.Bd.PiezaId, baseId: b.Bd.Id, estado: EstadoCambio.Existente);
+        var tabla = await _e.Componente(ds, "tabla", "POLIZA", parent: bd.Id, pieza: b.Tabla.PiezaId, baseId: b.Tabla.Id, estado: EstadoCambio.Existente);
+        await _e.Relacion(ds, ep.Id, tabla.Id, "datos", estado: EstadoCambio.Existente);
+        // Después AURORA le agrega al endpoint un paso hacia una tabla nueva y despliega.
+        var d2 = await _e.Deploy(b.Proyecto, EstadoDeploy.Desplegado, T.AddHours(2));
+        var api2 = await _e.Componente(d2, "api", "polizas-api", pieza: b.Api.PiezaId, baseId: api.Id, estado: EstadoCambio.Existente);
+        var ep2 = await _e.Componente(d2, "endpoint", "/polizas/{id}", parent: api2.Id, pieza: b.Endpoint.PiezaId, baseId: ep.Id, estado: EstadoCambio.Existente);
+        var bd2 = await _e.Componente(d2, "db", "aurora-db", pieza: b.Bd.PiezaId, baseId: bd.Id, estado: EstadoCambio.Existente);
+        var tabla2 = await _e.Componente(d2, "tabla", "POLIZA", parent: bd2.Id, pieza: b.Tabla.PiezaId, baseId: tabla.Id, estado: EstadoCambio.Existente);
+        var y = await _e.Componente(d2, "tabla", "TABLA_Y", parent: bd2.Id);
+        await _e.Relacion(d2, ep2.Id, tabla2.Id, "datos", estado: EstadoCambio.Existente);
+        await _e.Relacion(d2, ep2.Id, y.Id, "datos", orden: 2);
+
+        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Editor), sini);
+
+        using var db = _e.F.NuevoDb();
+        var comps = await db.Componentes.Where(x => x.DeployId == diseno).ToListAsync();
+        var tablaY = comps.Single(c => c.PiezaId == y.PiezaId);
+        Assert.Equal(comps.Single(c => c.PiezaId == b.Bd.PiezaId).Id, tablaY.ParentId);
+        var epS = comps.Single(c => c.PiezaId == b.Endpoint.PiezaId);
+        Assert.Equal(2, await db.Relaciones.CountAsync(r => r.DeployId == diseno && r.OrigenId == epS.Id));
+    }
+
+    [Fact]
     public async Task CrearDiseno_CopiaVistasRemapeadas()
     {
         var b = await Aurora();

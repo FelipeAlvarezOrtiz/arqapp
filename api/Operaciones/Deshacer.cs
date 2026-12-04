@@ -54,6 +54,9 @@ public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx)
         var accion = deshacer ? "deshacer" : "rehacer";
         if (grupo.Any(o => o.Entidad == "deploy" && o.Tipo == TipoOperacion.Crear))
             return new(EstadoResultado.Rechazado, "La creación de un diseño no se puede deshacer.");
+        // Volver a cerrar un diseño por aquí saltaría las validaciones del ciclo de vida (código, pendientes, desactualizado).
+        if (grupo.Any(o => o.Entidad == "deploy" && o.Tipo == TipoOperacion.Modificar && !JsonNode.DeepEquals(o.Antes?["estado"], o.Despues?["estado"])))
+            return new(EstadoResultado.Rechazado, "Los cambios de estado no se deshacen: usa el ciclo de vida.");
 
         var ids = grupo.Select(o => o.EntidadId).Distinct().ToList();
         var max = grupo.Max(o => o.Secuencia);

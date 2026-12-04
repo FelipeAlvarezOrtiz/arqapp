@@ -137,4 +137,37 @@ public sealed class CatalogoGlobalTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, (await c.PostAsJsonAsync(url, new { piezaId = m.Api.PiezaId })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(url, new { piezaId = m.Api.PiezaId })).StatusCode);
     }
+
+    [Fact]
+    public async Task DesdeCatalogo_PadreRetirado_404()
+    {
+        var m = await Aurora();
+        var sini = await _e.Proyecto("Siniestros");
+        var ds = await _e.Deploy(sini, EstadoDeploy.Desplegado, Hace.AddHours(1));
+        var api = await _e.Componente(ds, "api", "polizas-api", pieza: m.Api.PiezaId, baseId: m.Api.Id, estado: EstadoCambio.Existente);
+        var x = await _e.Componente(ds, "endpoint", "/polizas/{id}/siniestros", api.Id);
+        var retiro = await _e.Deploy(await DuenoDe(m.Deploy), EstadoDeploy.Desplegado, Hace.AddHours(2));
+        await _e.Componente(retiro, "api", "polizas-api", pieza: m.Api.PiezaId, baseId: api.Id, estado: EstadoCambio.Baja);
+
+        var d = await _e.Deploy(await _e.Proyecto("Inspecciones"), EstadoDeploy.Borrador);
+        var c = await _e.F.ClienteComo(Roles.Editor);
+        Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"/api/deploys/{d}/desde-catalogo", new { piezaId = x.PiezaId })).StatusCode);
+        using var db = _e.F.NuevoDb();
+        Assert.False(await db.Componentes.AnyAsync(y => y.DeployId == d));
+    }
+
+    [Fact]
+    public async Task Duplicados_MethodNoTexto_NoFalla()
+    {
+        var m = await Aurora();
+        await _e.Componente(m.Deploy, "endpoint", "/polizas", estado: EstadoCambio.Existente, props: new JsonObject { ["method"] = 5 });
+        var otro = await _e.Deploy(await _e.Proyecto("Siniestros"), EstadoDeploy.Borrador);
+        Assert.Single(await Get<PiezaCatalogo[]>($"/api/deploys/{otro}/duplicados?tipo=endpoint&nombre=%2Fpolizas"));
+    }
+
+    private async Task<Guid> DuenoDe(Guid deploy)
+    {
+        using var db = _e.F.NuevoDb();
+        return await db.Deploys.Where(x => x.Id == deploy).Select(x => x.ProyectoId).SingleAsync();
+    }
 }

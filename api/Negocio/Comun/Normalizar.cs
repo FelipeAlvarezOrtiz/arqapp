@@ -10,7 +10,7 @@ public static partial class Normalizar
     {
         var n = Espacios().Replace(nombre.Trim(), " ").ToLowerInvariant();
         if (tipo != "endpoint") return n;
-        var m = props["method"]?.GetValue<string>();
+        var m = props["method"] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
         return $"{(string.IsNullOrWhiteSpace(m) ? "GET" : m.Trim().ToUpperInvariant())} {n}";
     }
 

@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 namespace ArqApp.Negocio.Disenos;
 
 public sealed record BloqueoAprobacion(bool SinCodigo, IReadOnlyDictionary<Guid, string[]> Pendientes);
+/// Forma del 422 de "→ Aprobado" (ProblemDetails con `detalle`), declarada para que el cliente generado la conozca.
+public sealed record ProblemaAprobacion(string? Type, string? Title, int? Status, string? Detail, BloqueoAprobacion Detalle);
 
 public sealed class CambiarEstado
 {

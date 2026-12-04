@@ -39,7 +39,7 @@ public sealed class CatalogoTipos
     public IReadOnlyList<CampoCatalogo> Campos(string tipo, JsonObject props)
     {
         var campos = _a.Tipos[tipo].Campos.AsEnumerable();
-        if (tipo == "db" && props["motor"]?.GetValue<string>() is { } motor && _a.CamposPorMotor.TryGetValue(motor, out var extra))
+        if (tipo == "db" && props["motor"] is JsonValue v && v.TryGetValue<string>(out var motor) && _a.CamposPorMotor.TryGetValue(motor, out var extra))
             campos = campos.Concat(extra);
         return campos.ToList();
     }

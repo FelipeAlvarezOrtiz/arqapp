@@ -176,4 +176,16 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
         var c = await _e.F.ClienteComo(Roles.Lector);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync($"/api/deploys/{d}/deshacer", null)).StatusCode);
     }
+
+    [Fact]
+    public async Task Deshacer_Reabrir_SeRechaza()
+    {
+        var d = await Diseno(EstadoDeploy.Aprobado);
+        var c = await ClienteDe(_e.Editor);
+        Assert.Equal(HttpStatusCode.NoContent, (await Estado(c, d, "Borrador")).StatusCode);
+        var r = await c.PostAsync($"/api/deploys/{d}/deshacer", null);
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Contains("ciclo de vida", (await r.Content.ReadFromJsonAsync<JsonNode>())!["detail"]!.GetValue<string>());
+        Assert.Equal(EstadoDeploy.Borrador, await EstadoDe(d));
+    }
 }

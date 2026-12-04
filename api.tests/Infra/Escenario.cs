@@ -54,10 +54,10 @@ public sealed class Escenario(PostgresFixture pg) : IAsyncLifetime
         });
     }
 
-    public Task<Relacion> Relacion(Guid deploy, Guid origen, Guid destino, string tipo = "rest", int? orden = null) =>
+    public Task<Relacion> Relacion(Guid deploy, Guid origen, Guid destino, string tipo = "rest", int? orden = null, EstadoCambio estado = EstadoCambio.Nuevo) =>
         Guardar(new Relacion
         {
             Id = Guid.NewGuid(), DeployId = deploy, OrigenId = origen, DestinoId = destino, Tipo = tipo, Orden = orden,
-            EstadoCambio = EstadoCambio.Nuevo, CreadoPor = Editor, ModificadoPor = Editor, ModificadoEn = F.Reloj.GetUtcNow(),
+            EstadoCambio = estado, CreadoPor = Editor, ModificadoPor = Editor, ModificadoEn = F.Reloj.GetUtcNow(),
         });
 }

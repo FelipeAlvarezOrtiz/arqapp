@@ -16,21 +16,22 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
 {
     private enum Accion { Rebase, TomarDesplegada, Conflicto }
     private sealed record Paso(Componente M, Componente V, Accion Accion, Conflicto? Conflicto);
-    private sealed record Calculo(List<Paso> Pasos, List<Componente> Nuevas, List<Relacion> RelsVigentes, Dictionary<Guid, Guid> PiezaDe);
+    private sealed record Calculo(List<Paso> Pasos, List<Guid> PiezasMapa, HashSet<Guid> Tiene, List<Relacion> RelsVigentes, Dictionary<Guid, Guid> PiezaDe);
 
     public async Task<PlanActualizacion> PlanAsync(Guid deployId)
     {
         var k = await CalcularAsync(deployId);
         var conflictos = k.Pasos.Where(p => p.Conflicto is not null).Select(p => p.Conflicto!).ToList();
-        return new(k.Pasos.Count - conflictos.Count, k.Nuevas.Count, conflictos);
+        var nuevas = await NuevasAsync(k, k.Tiene);
+        return new(k.Pasos.Count - conflictos.Count, nuevas.Count, conflictos);
     }
 
-    /// Aplica en el DbContext sin guardar. Si queda algún conflicto sin resolver, lo devuelve y no toca nada.
-    public async Task<IReadOnlyList<Conflicto>> AplicarAsync(Guid deployId, IReadOnlyDictionary<Guid, string> resoluciones)
+    /// Aplica en el DbContext sin guardar. Si queda algún conflicto sin resolver, o las resoluciones se contradicen, no toca nada.
+    public async Task<Result<Unit>> AplicarAsync(Guid deployId, IReadOnlyDictionary<Guid, string> resoluciones)
     {
         var k = await CalcularAsync(deployId);
         var sinResolver = k.Pasos.Where(p => p.Conflicto is not null && !resoluciones.ContainsKey(p.M.PiezaId)).Select(p => p.Conflicto!).ToList();
-        if (sinResolver.Count > 0) return sinResolver;
+        if (sinResolver.Count > 0) return Result<Unit>.Conflict("Hay conflictos sin resolver.", sinResolver);
 
         var comps = await db.Componentes.Where(x => x.DeployId == deployId).ToDictionaryAsync(x => x.Id);
         var rels = await db.Relaciones.Where(r => r.DeployId == deployId).ToListAsync();
@@ -39,6 +40,10 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
 
         // Retirada en lo desplegado: se borra el componente con su subárbol y las relaciones que lo tocan.
         var borrar = tomar.Where(p => p.V.EstadoCambio == EstadoCambio.Baja).SelectMany(p => Subarbol(p.M.Id, comps.Values)).Distinct().ToList();
+        var contradichas = k.Pasos.Where(p => p.Accion == Accion.Conflicto && resoluciones[p.M.PiezaId] == "mia" && borrar.Contains(p.M.Id)).Select(p => p.M.Nombre).ToList();
+        if (contradichas.Count > 0)
+            return Result<Unit>.Failure($"No puedes quedarte con {string.Join(", ", contradichas)} (\"mia\") y a la vez tomar el retiro de su contenedor (\"desplegada\"): elige lo mismo para ambos.");
+
         db.Relaciones.RemoveRange(rels.Where(r => borrar.Contains(r.OrigenId) || borrar.Contains(r.DestinoId)));
         db.Vistas.RemoveRange(await db.Vistas.Where(x => x.DeployId == deployId && x.ComponenteId != null && borrar.Contains(x.ComponenteId.Value)).ToListAsync());
         db.Componentes.RemoveRange(borrar.Select(id => comps[id]));
@@ -46,7 +51,7 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
         foreach (var p in k.Pasos.Where(p => !borrar.Contains(p.M.Id))) comps[p.M.Id].BaseId = p.V.Id;
 
         var quedan = comps.Values.Where(x => !borrar.Contains(x.Id)).ToDictionary(x => x.PiezaId, x => x.Id);
-        var mapa = await c.CopiarAsync(deployId, k.Nuevas, quedan);
+        var mapa = await c.CopiarAsync(deployId, await NuevasAsync(k, quedan.Keys), quedan);
 
         foreach (var p in tomar.Where(p => p.V.EstadoCambio != EstadoCambio.Baja && !borrar.Contains(p.M.Id)))
         {
@@ -63,7 +68,15 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
                         Props = (JsonObject)r.Props.DeepClone(), EstadoCambio = EstadoCambio.Existente,
                     });
         }
-        return [];
+        return Result<Unit>.Success(Unit.Value);
+    }
+
+    /// Lo que falta en el diseño: el mapa del proyecto y las versiones desplegadas de sus piezas, completados con sus destinos
+    /// directos y padres (spec §5.3). Así un diseño actualizado nunca queda desactualizado por una pieza que no pudo traer.
+    private async Task<List<Componente>> NuevasAsync(Calculo k, IEnumerable<Guid> tiene)
+    {
+        var ya = tiene.ToHashSet();
+        return (await v.CompletarAsync(k.PiezasMapa.Concat(k.Pasos.Select(p => p.V.PiezaId)))).Where(x => !ya.Contains(x.PiezaId)).ToList();
     }
 
     /// Solo lectura: decide qué hacer con cada componente cuya base ya no es la versión vigente de su pieza.
@@ -113,9 +126,7 @@ public sealed class Mezcla(AppDbContext db, Vigencia v, Copiador c)
             pasos.Add(new(m, ver, accion, accion == Accion.Conflicto ? new Conflicto(m.PiezaId, m.Tipo, m.Nombre, mf, d) : null));
         }
 
-        var tiene = propios.Select(x => x.PiezaId).ToHashSet();
-        var nuevas = (await v.MapaVigenteAsync(proyectoId)).Where(x => !tiene.Contains(x.PiezaId)).ToList();
-        return new(pasos, nuevas, relsExt, piezaDe);
+        return new(pasos, await v.PiezasDelMapaAsync(proyectoId), propios.Select(x => x.PiezaId).ToHashSet(), relsExt, piezaDe);
     }
 
     /// El componente y todos sus descendientes.

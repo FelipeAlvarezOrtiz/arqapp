@@ -17,7 +17,7 @@ public static class CatalogoGlobalEndpoints
         g.MapGet("/deploys/{id:guid}/duplicados", async (Guid id, string tipo, string nombre, Guid? parentId, string? method, BuscarDuplicados.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, tipo, nombre, parentId, method, ct)).ToHttp())
             .RequireAuthorization()
-            .Produces<IReadOnlyList<PiezaCatalogo>>().ProducesProblem(404);
+            .Produces<IReadOnlyList<PiezaCatalogo>>().ProducesProblem(400).ProducesProblem(404);
 
         g.MapPost("/deploys/{id:guid}/desde-catalogo", async (Guid id, AgregarDesdeCatalogo.AgregarDesdeCatalogoCommand c, AgregarDesdeCatalogo.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp(r => TypedResults.Created($"/api/componentes/{r.ComponenteId}", r)))

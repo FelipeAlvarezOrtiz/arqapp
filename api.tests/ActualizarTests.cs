@@ -340,4 +340,60 @@ public sealed class ActualizarTests(PostgresFixture pg) : IAsyncLifetime
         using var db = _e.F.NuevoDb();
         Assert.False(await db.Componentes.AnyAsync(x => x.DeployId == b.A && x.PiezaId == y.PiezaId));
     }
+
+    private static async Task<bool> Desactualizado(HttpClient c, Guid deploy) =>
+        (await c.GetFromJsonAsync<JsonNode>($"/api/deploys/{deploy}"))!["desactualizado"]!.GetValue<bool>();
+
+    [Fact]
+    public async Task Actualizar_TomarDesplegada_TraeDestinosNuevos()
+    {
+        var b = await Aurora();
+        var s = await Crear(b.C, await _e.Proyecto("Siniestros")); // Siniestros usa el endpoint de AURORA desde el catálogo
+        Assert.Equal(HttpStatusCode.Created, (await b.C.PostAsJsonAsync($"/api/deploys/{s}/desde-catalogo", new { piezaId = b.Ep.PiezaId })).StatusCode);
+        var y = await _e.Componente(b.B, "tabla", "TABLA_Y", parent: (await En(b.B, b.Bd.PiezaId)).Id);
+        await _e.Relacion(b.B, (await En(b.B, b.Ep.PiezaId)).Id, y.Id, "datos", orden: 2); // AURORA agrega un paso nuevo y despliega
+        await Desplegar(b.B);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Actualizar(b.C, s)).StatusCode);
+        var tablaY = await En(s, y.PiezaId);
+        Assert.Equal((await En(s, b.Bd.PiezaId)).Id, tablaY.ParentId);
+        var ep = await En(s, b.Ep.PiezaId);
+        Assert.Contains(await Relaciones(s), r => r.OrigenId == ep.Id && r.DestinoId == tablaY.Id && r.Orden == 2);
+        Assert.False(await Desactualizado(b.C, s));
+    }
+
+    [Fact]
+    public async Task Actualizar_PiezaBajoPadreRetirado_NoQuedaDesactualizadoParaSiempre()
+    {
+        var b = await Aurora();
+        var sini = await _e.Proyecto("Siniestros");
+        var ds = await _e.Deploy(sini, EstadoDeploy.Desplegado, T.AddHours(1));
+        var api = await _e.Componente(ds, "api", "polizas-api", pieza: b.Api.PiezaId, baseId: b.Api.Id, estado: EstadoCambio.Existente);
+        await _e.Componente(ds, "endpoint", "/polizas/{id}/siniestros", parent: api.Id); // de Siniestros, bajo la API de AURORA
+        var s = await Crear(b.C, sini);
+        await Tocar(b.B, b.Ep.PiezaId, x => x.EstadoCambio = EstadoCambio.Baja);
+        await Tocar(b.B, b.Api.PiezaId, x => x.EstadoCambio = EstadoCambio.Baja); // AURORA retira polizas-api
+        await Desplegar(b.B);
+
+        Assert.True(await Desactualizado(b.C, s));
+        Assert.Equal(HttpStatusCode.NoContent, (await Actualizar(b.C, s)).StatusCode);
+        Assert.False(await Desactualizado(b.C, s));
+    }
+
+    [Fact]
+    public async Task Actualizar_ResolucionesContradictorias_400_YNadaCambia()
+    {
+        var b = await Aurora();
+        await Renombrar(b.A, b.Tabla.PiezaId, "POLIZA_A");
+        await Renombrar(b.B, b.Tabla.PiezaId, "POLIZA_B");
+        await Tocar(b.B, b.Bd.PiezaId, x => x.EstadoCambio = EstadoCambio.Baja);
+        await Desplegar(b.B);
+
+        var res = new Dictionary<Guid, string> { [b.Bd.PiezaId] = "desplegada", [b.Tabla.PiezaId] = "mia" };
+        var r = await Actualizar(b.C, b.A, res);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("POLIZA_A", (await r.Content.ReadFromJsonAsync<JsonNode>())!["detail"]!.GetValue<string>());
+        Assert.Equal("POLIZA_A", (await En(b.A, b.Tabla.PiezaId)).Nombre);
+        Assert.Equal(b.Bd.Id, (await En(b.A, b.Bd.PiezaId)).BaseId);
+    }
 }

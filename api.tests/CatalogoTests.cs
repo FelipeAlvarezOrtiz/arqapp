@@ -29,6 +29,10 @@ public sealed class CatalogoTests(PostgresFixture pg) : IDisposable
         Assert.Equal(["framework", "repo"], Cat.Pendientes("api", "polizas-api", []));
 
     [Fact]
+    public void Pendientes_MotorNoTexto_NoFalla() =>
+        Assert.DoesNotContain("sid", Cat.Pendientes("db", "aurora-db", new JsonObject { ["motor"] = 5 }));
+
+    [Fact]
     public void Pendientes_BdOracle()
     {
         var p = Cat.Pendientes("db", "aurora-db", new JsonObject { ["motor"] = "Oracle" });

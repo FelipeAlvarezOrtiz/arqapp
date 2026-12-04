@@ -144,6 +144,50 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EliminarHeredado_RelacionesDelSubarbol_HeredadasABajaYNuevasSeBorran()
+    {
+        var d = await Abierto();
+        var api = await Heredado(d, "api", "polizas-api");
+        var bd = await Heredado(d, "db", "aurora-db");
+        var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
+        var heredada = await _e.Relacion(d, api.Id, t1.Id, "datos", estado: EstadoCambio.Existente);
+        var nueva = await _e.Relacion(d, api.Id, t1.Id, "usa");
+        var c = await _e.F.ClienteComo(Roles.Editor);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
+        Assert.Equal(EstadoCambio.Baja, (await Leer<Relacion>(heredada.Id)).EstadoCambio);
+        using var db = _e.F.NuevoDb();
+        Assert.False(await db.Relaciones.AnyAsync(x => x.Id == nueva.Id));
+    }
+
+    [Fact]
+    public async Task EditarComponente_Baja_CascadaComoEliminar()
+    {
+        var d = await Abierto();
+        var bd = await Heredado(d, "db", "aurora-db");
+        var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
+        var t2 = await _e.Componente(d, "tabla", "NUEVA", parent: bd.Id);
+        var c = await _e.F.ClienteComo(Roles.Editor);
+        var r = await c.PatchAsJsonAsync($"/api/componentes/{bd.Id}", new { version = (await Leer<Componente>(bd.Id)).Version, estadoCambio = "Baja" }, Json);
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal(EstadoCambio.Baja, (await Leer<Componente>(t1.Id)).EstadoCambio);
+        using var db = _e.F.NuevoDb();
+        Assert.False(await db.Componentes.AnyAsync(x => x.Id == t2.Id));
+    }
+
+    [Fact]
+    public async Task EditarComponente_RestaurarBajoPadreEnBaja_400()
+    {
+        var d = await Abierto();
+        var bd = await Heredado(d, "db", "aurora-db");
+        var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
+        var c = await _e.F.ClienteComo(Roles.Editor);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
+        var r = await c.PatchAsJsonAsync($"/api/componentes/{t1.Id}", new { version = (await Leer<Componente>(t1.Id)).Version, estadoCambio = "Existente" }, Json);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Equal(EstadoCambio.Baja, (await Leer<Componente>(t1.Id)).EstadoCambio);
+    }
+
+    [Fact]
     public async Task CrearRelacion_InfiereTipo()
     {
         var d = await Abierto();

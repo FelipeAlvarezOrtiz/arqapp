@@ -29,15 +29,49 @@ public sealed class Vigencia(AppDbContext db)
         db.Deploys.AsNoTracking().Where(d => d.ProyectoId == proyectoId && d.Estado == EstadoDeploy.Desplegado)
             .OrderByDescending(d => d.DesplegadoEn).FirstOrDefaultAsync();
 
-    /// Piezas del último DEPLOY desplegado del proyecto (sin las dadas de baja ahí), cada una en su versión vigente global y sin las retiradas.
-    public async Task<IReadOnlyList<Componente>> MapaVigenteAsync(Guid proyectoId)
+    /// Piezas del último DEPLOY desplegado del proyecto, sin las dadas de baja ahí.
+    public async Task<List<Guid>> PiezasDelMapaAsync(Guid proyectoId)
     {
         var ultimo = await UltimoDesplegadoAsync(proyectoId);
         if (ultimo is null) return [];
-        var piezas = await db.Componentes.AsNoTracking()
+        return await db.Componentes.AsNoTracking()
             .Where(c => c.DeployId == ultimo.Id && c.EstadoCambio != EstadoCambio.Baja).Select(c => c.PiezaId).ToListAsync();
-        var vigentes = await VersionesVigentesAsync();
-        return piezas.Where(vigentes.ContainsKey).Select(p => vigentes[p]).ToList();
+    }
+
+    /// Las piezas del mapa del proyecto, completadas (ver `CompletarAsync`): es lo que un diseño nuevo copia y lo que uno abierto debe tener.
+    public async Task<IReadOnlyList<Componente>> MapaVigenteAsync(Guid proyectoId) => await CompletarAsync(await PiezasDelMapaAsync(proyectoId));
+
+    /// Versiones vigentes de `piezas`, con los destinos directos de sus relaciones (spec §5.3: no transitivo) y la cadena de padres
+    /// de todo ello. Descarta lo que no se puede ubicar: lo retirado y lo que cuelga de un padre retirado.
+    public async Task<List<Componente>> CompletarAsync(IEnumerable<Guid> piezas, Dictionary<Guid, Componente>? vigentes = null)
+    {
+        vigentes ??= await VersionesVigentesAsync();
+        var set = new Dictionary<Guid, Componente>();
+        foreach (var p in piezas) if (vigentes.TryGetValue(p, out var x)) set.TryAdd(p, x);
+
+        var origenes = set.Values.Select(x => x.Id).ToList();
+        var destinos = await (from r in db.Relaciones.AsNoTracking()
+                              join c in db.Componentes.AsNoTracking() on r.DestinoId equals c.Id
+                              where origenes.Contains(r.OrigenId) && r.EstadoCambio != EstadoCambio.Baja
+                              select c.PiezaId).ToListAsync();
+        foreach (var p in destinos) if (vigentes.TryGetValue(p, out var x)) set.TryAdd(p, x);
+
+        // Cadena de padres: el padre de una versión se resuelve a su pieza, y de ahí a la versión vigente de esa pieza.
+        var piezaDe = new Dictionary<Guid, Guid>();
+        for (var frontera = set.Values.ToList(); frontera.Count > 0;)
+        {
+            var padres = frontera.Select(x => x.ParentId).OfType<Guid>().Where(id => !piezaDe.ContainsKey(id)).Distinct().ToList();
+            foreach (var x in await db.Componentes.AsNoTracking().Where(c => padres.Contains(c.Id)).Select(c => new { c.Id, c.PiezaId }).ToListAsync())
+                piezaDe[x.Id] = x.PiezaId;
+            frontera = [];
+            foreach (var p in padres.Select(id => piezaDe[id]).Distinct())
+                if (vigentes.TryGetValue(p, out var x) && set.TryAdd(p, x)) frontera.Add(x);
+        }
+
+        bool Ubicable(Componente x) => x.ParentId is not { } id || set.ContainsKey(piezaDe[id]);
+        for (var malas = set.Values.Where(x => !Ubicable(x)).ToList(); malas.Count > 0; malas = set.Values.Where(x => !Ubicable(x)).ToList())
+            foreach (var x in malas) set.Remove(x.PiezaId);
+        return set.Values.ToList();
     }
 
     /// Hay una versión más nueva de alguna pieza del diseño, o una pieza del mapa que el diseño no tiene.

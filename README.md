@@ -23,7 +23,7 @@ dotnet test arqapp.slnx       # pruebas (las de integración usan Docker)
 
 ## Demo
 
-En Development, la API siembra al arrancar (si no hay proyectos) datos ficticios de "Aseguradora Andina": proyectos Emisión y Siniestros, DEPLOY-0101 y 0102 desplegados, 0103 y 0104 abiertos. Se desactiva con `Semilla:Activa=false`.
+En Development, la API siembra al arrancar (si no hay proyectos) datos ficticios de "Aseguradora Andina": proyectos Emisión y Siniestros, DEPLOY-0101 y 0102 desplegados, 0103 y 0104 abiertos. Se desactiva con `Semilla:Activa=false`. Si la semilla falla a medias, no se reintenta en el siguiente arranque (ya hay proyectos): se recupera con `docker compose down -v` (borra la base local) y `docker compose up -d`.
 
 Cuentas (contraseña `Demo-Andina1`, solo en Development): `admin@andina.demo` (Administrador), `ana@andina.demo` y `beto@andina.demo` (Editor), `rita@andina.demo` (Revisor).
 
