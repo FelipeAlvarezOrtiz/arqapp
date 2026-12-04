@@ -25,6 +25,7 @@ public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Progr
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Arqapp", _cadena);
+        builder.UseSetting("Semilla:Activa", "false");
         builder.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Reloj)));
     }
 

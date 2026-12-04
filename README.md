@@ -20,3 +20,11 @@ docker compose up -d          # PostgreSQL 17 en el puerto 5433
 dotnet run --project api      # API; en desarrollo, la referencia de la API está en /scalar
 dotnet test arqapp.slnx       # pruebas (las de integración usan Docker)
 ```
+
+## Demo
+
+En Development, la API siembra al arrancar (si no hay proyectos) datos ficticios de "Aseguradora Andina": proyectos Emisión y Siniestros, DEPLOY-0101 y 0102 desplegados, 0103 y 0104 abiertos. Se desactiva con `Semilla:Activa=false`.
+
+Cuentas (contraseña `Demo-Andina1`, solo en Development): `admin@andina.demo` (Administrador), `ana@andina.demo` y `beto@andina.demo` (Editor), `rita@andina.demo` (Revisor).
+
+Qué mostrar, desde `/scalar`: las disputas del DEPLOY-0103 (`GET /polizas/{id}` también lo toca Siniestros en 0104), la búsqueda `polizas` en el catálogo global, y los dependientes de `polizas-api` (incluye `siniestros-api`).

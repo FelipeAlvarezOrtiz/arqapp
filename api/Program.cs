@@ -65,6 +65,11 @@ using (var scope = app.Services.CreateScope())
     var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var rol in Roles.Todos)
         if (!await rm.RoleExistsAsync(rol)) await rm.CreateAsync(new IdentityRole<Guid>(rol));
+    if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Semilla:Activa"))
+    {
+        var r = await scope.ServiceProvider.GetRequiredService<ArqApp.Negocio.Semilla.CargarSemilla.Handler>().Handle(default);
+        if (!r.IsSuccess) throw new InvalidOperationException($"La semilla de la demo falló: {r.Error}");
+    }
 }
 
 if (app.Environment.IsDevelopment())
