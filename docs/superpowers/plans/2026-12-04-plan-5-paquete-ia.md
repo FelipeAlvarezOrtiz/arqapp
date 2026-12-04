@@ -4,7 +4,7 @@
 
 **Goal:** Desde un diseño Aprobado se descarga un zip con la especificación que una IA implementa (README, `openapi.yaml` por API, `tasks.md` por pieza contenedora y DDL de la BD). Luego se cierra el MVP como pieza de portfolio: README final, `docs/trabajo-con-ia.md` y el guion de la demo para Andina.
 
-**Architecture:** Un servicio `Paquete` en la API arma el zip en memoria a partir del diseño (las filas son la foto; nada se guarda). El OpenAPI se construye con `Microsoft.OpenApi` (ya viene con `Microsoft.AspNetCore.OpenApi`) y se serializa a YAML, así que es válido por construcción. El DDL es un port de `ddl()` del prototipo. Las listas de tareas salen del `estado_cambio` y de los pasos (relaciones salientes con `orden`).
+**Architecture:** Un caso de uso `GenerarPaquete` (CQRS sin MediatR, como el plan 2) arma el zip en memoria a partir del diseño (las filas son la foto; nada se guarda). El OpenAPI se construye con `Microsoft.OpenApi` (ya viene con `Microsoft.AspNetCore.OpenApi`) y se serializa a YAML, así que es válido por construcción. El DDL es un port de `ddl()` del prototipo. Las listas de tareas salen del `estado_cambio` y de los pasos (relaciones salientes con `orden`).
 
 **Tech Stack:** el de los planes anteriores. `System.IO.Compression` para el zip. Sin paquetes nuevos (si `Microsoft.OpenApi` no queda referenciado de forma transitiva y explícita, se agrega en `Directory.Packages.props` con la versión que ya resuelve el proyecto).
 
@@ -31,12 +31,12 @@
 ### Task 1: Generador del paquete
 
 **Files:**
-- Create: `api/Dominio/Paquete/GeneradorPaquete.cs`, `api/Dominio/Paquete/Ddl.cs`, `api/Dominio/Paquete/ContratoOpenApi.cs`, `api/Dominio/Paquete/Tareas.cs`, `api/Endpoints/PaqueteEndpoints.cs`
+- Create: `api/Negocio/Paquete/GenerarPaquete.cs` (caso de uso: Query + Handler), `api/Negocio/Paquete/Ddl.cs`, `api/Negocio/Paquete/ContratoOpenApi.cs`, `api/Negocio/Paquete/Tareas.cs`, `api/Negocio/Paquete/PaqueteEndpoints.cs`
 - Create: `api.tests/PaqueteTests.cs`, `api.tests/Golden/paquete-0103/` (salida esperada, revisada a mano una vez)
 
 **Interfaces:**
 - Produces:
-  - `sealed class GeneradorPaquete(AppDbContext db, CatalogoTipos cat, TimeProvider reloj)`: `Task<(string nombreArchivo, byte[] zip)> GenerarAsync(Guid deployId)`.
+  - `GenerarPaquete.Handler(AppDbContext db, CatalogoTipos cat, TimeProvider reloj)`: `Task<Result<PaqueteGenerado>> Handle(Guid deployId, CancellationToken ct)` con `PaqueteGenerado(string NombreArchivo, byte[] Zip)`; antes de Aprobado → `Conflict`.
   - `GET /api/deploys/{id}/paquete` → `application/zip`, con `Content-Disposition: attachment; filename="DEPLOY-0103.zip"` (o `diseno-<id>.zip` sin código).
   - `static class Ddl { static string Tabla(string nombre, string columnas) }`: port literal de `ddl()` (prototipo.html:711–716). Columnas, una por línea: `NOMBRE TIPO [PK] [NN] [FK → TABLA(COL)]`; tipo por defecto `VARCHAR2(100)`.
   - `static class ContratoOpenApi { static OpenApiDocument Api(Componente api, IReadOnlyList<Componente> hijos, IReadOnlyList<Relacion> rels) }`. Un path por endpoint que no esté en `Baja`: la ruta sale del `nombre`, el método de `props.method`, `summary` del nombre y `description` de la descripción. Un schema por `dto` hijo de la API, con `props.atributos` una por línea: `nombre tipo [?]`, donde `?` significa opcional; tipos simples `string|int|long|decimal|bool|date|datetime` mapeados a OpenAPI, y cualquier otro va como `$ref` a otro DTO si existe o queda como `string` con una nota. La relación `usa` de un endpoint a un DTO marca el request (POST/PUT/PATCH) o el response (GET). `x-estado-cambio` en cada operación.
@@ -114,7 +114,7 @@ Solo se incluyen los contenedores de primer nivel con algún cambio en su subár
   2. GIF del recorrido: dos diseños que chocan, brillo, catálogo, impacto.
   3. "Probarlo en 2 minutos": `docker compose up --build` y las cuentas demo.
   4. Arquitectura: un diagrama (Mermaid) con API, SPA, Postgres, MCP y Claude Code local, más el modelo pieza/componente en 5 líneas.
-  5. **Decisiones**: tabla con enlaces a cada ADR (0001–0012) y una línea de "por qué".
+  5. **Decisiones**: tabla con enlaces a cada ADR (0001–0013) y una línea de "por qué".
   6. Calidad: número de pruebas, qué cubre la suite, y CI.
   7. Cargar un as-is con Claude (enlace a `docs/mcp.md`).
   8. Límites conocidos y "después del MVP" (honesto: sin tiempo real, sin detección de cambios incompatibles, sin fusión de externos, licencia de Syncfusion).

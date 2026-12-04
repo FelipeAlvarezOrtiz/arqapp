@@ -62,7 +62,7 @@
 **Files:**
 - Create: `web/` (`ng new web --style=css --ssr=false --routing`, standalone por defecto), `web/scripts/licencia.mjs`, `web/.gitignore` (+ `src/app/licencia.generated.ts`)
 - Create (temporal): `web/src/app/spike/` (se borra en el Step 5)
-- Create: `docs/adr/0012-resultado-spike-syncfusion.md`
+- Create: `docs/adr/0013-resultado-spike-syncfusion.md`
 
 **Interfaces:**
 - Produces: la decisión del motor de dibujo (Syncfusion o maxGraph), y las piezas de API de Syncfusion verificadas en la documentación de **Angular**, que las tareas 5 y 6 usan sin volver a investigar.
@@ -76,9 +76,9 @@ El spike responde **tres preguntas** (la cuarta, exportar, quedó fuera del MVP)
 - [ ] **Step 2: Armar las tres pruebas** en la ruta `/spike`.
 - [ ] **Step 3: Evaluar.** Para cada pregunta: funciona / funciona con un rodeo (cuál) / no funciona. Se toman capturas para el ADR (en `docs/adr/img/`).
 - [ ] **Step 4: Si alguna falla sin un rodeo razonable,** se repite con maxGraph (`@maxgraph/core`) y se elige.
-- [ ] **Step 5: Escribir el ADR 0012** con el resultado, las API concretas que se usarán (nombres reales de Angular: plantillas de nodos, puertos, eventos de conexión y colección, `dataSourceSettings` o carga manual, tipo de conector y routing) y los rodeos. Se borra `src/app/spike/`.
+- [ ] **Step 5: Escribir el ADR 0013** con el resultado, las API concretas que se usarán (nombres reales de Angular: plantillas de nodos, puertos, eventos de conexión y colección, `dataSourceSettings` o carga manual, tipo de conector y routing) y los rodeos. Se borra `src/app/spike/`.
 - [ ] **Step 6: Verificar la licencia:** `git status` no muestra `licencia.generated.ts`; `git grep -n SYNCFUSION_LICENSE` aparece solo en el script y en el README.
-- [ ] **Step 7: Commit** — `paso 20: spike de Syncfusion y ADR 0012`
+- [ ] **Step 7: Commit** — `paso 20: spike de Syncfusion y ADR 0013`
 
 **Si el resultado es maxGraph,** las tareas 5 y 6 cambian solo en la capa de dibujo (`DiagramaComponent`); el traductor, el store y las pantallas quedan igual. Esa separación es la razón de ser del traductor.
 
@@ -147,7 +147,7 @@ El spike responde **tres preguntas** (la cuarta, exportar, quedó fuera del MVP)
   - `FlechaVista {id, origen, destino, puertoOrigen?, estado, etiqueta, relaciones: string[]}`.
   - Port de `visAnc`, `groups`, `groupLabel`, `relLabel` y `grpStatus` (prototipo.html:249, 366–379).
 - Create: `web/src/app/editor/layout.ts` (puro): `posiciones(nodos, layoutGuardado) → {posiciones, nuevas: string[]}`. Los nodos sin posición se ordenan por capas: los que solo originan relaciones arriba, luego por profundidad en el grafo del nivel, en una grilla.
-- Create: `web/src/app/editor/diagrama.component.ts`: el **único** archivo que importa Syncfusion (según el ADR 0012). Recibe `nodos`, `flechas` y `posiciones`, y emite `seleccionar`, `entrar` (doble clic en un contenedor), `movido` (posiciones al soltar, con debounce de 500 ms) y `conectar` (origen y destino).
+- Create: `web/src/app/editor/diagrama.component.ts`: el **único** archivo que importa Syncfusion (según el ADR 0013). Recibe `nodos`, `flechas` y `posiciones`, y emite `seleccionar`, `entrar` (doble clic en un contenedor), `movido` (posiciones al soltar, con debounce de 500 ms) y `conectar` (origen y destino).
 - Create: `web/src/app/editor/editor.component.ts` (ruta `/disenos/:id`): barra con el código, el estado, migas, una advertencia de solo lectura y el lienzo.
 - Create: `traductor.spec.ts`, `layout.spec.ts`, `diseno.store.spec.ts`
 
