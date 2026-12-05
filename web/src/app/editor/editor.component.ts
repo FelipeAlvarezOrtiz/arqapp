@@ -107,7 +107,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         @if (store.editable()) { <app-paleta (elegir)="abrirCrear($event)" /> }
         <div class="mid">
           <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [posiciones]="layout().posiciones"
-            [editable]="store.editable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()"
+            [editable]="store.editable()" [ordenable]="store.ordenable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" (tramosMovidos)="store.guardarTramos(store.nivel(), $event)"
             (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
           <app-pendientes />
@@ -195,7 +195,7 @@ export class EditorComponent {
     effect(() => { const d = this.store.diseno(); this.migas.migas.set(d ? [d.deploy.codigo ?? d.deploy.nombre] : []); });
     effect(() => {
       const { posiciones: pos, nuevas } = this.layout();
-      if (!this.store.editable()) return;
+      if (!this.store.ordenable()) return;
       const sinGuardar = nuevas.filter(id => !this.ordenados.has(id));
       if (!sinGuardar.length) return;
       sinGuardar.forEach(id => this.ordenados.add(id));

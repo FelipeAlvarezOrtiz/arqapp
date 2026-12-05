@@ -13,8 +13,8 @@ public sealed class GuardarVista
     {
         public async Task<Result<Unit>> Handle(Guid deployId, GuardarVistaCommand c, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, deployId, ct);
-            if (!g.IsSuccess) return g.Como<Unit>();
+            // La vista es presentación (posiciones), no contenido: se puede ordenar en cualquier estado, también Desplegado.
+            if (!await db.Deploys.AnyAsync(x => x.Id == deployId, ct)) return Result<Unit>.NotFound("El diseño no existe.");
             if (c.ComponenteId is { } cid && !await db.Componentes.AnyAsync(x => x.Id == cid && x.DeployId == deployId, ct))
                 return Result<Unit>.Failure("El componente debe ser del mismo diseño.");
 

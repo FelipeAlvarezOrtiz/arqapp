@@ -80,13 +80,15 @@ export class DisenoStore {
 
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   readonly editable = computed(() => puedeEditar(this.rol()) && estaAbierto(this.diseno()?.deploy.estado));
+  /// Mover cajas y flechas solo cambia la vista: se permite aunque el diseño esté cerrado o desplegado.
+  readonly ordenable = computed(() => puedeEditar(this.rol()) && !!this.diseno());
   /// Por qué no se puede editar (barra de solo lectura), o '' si se puede.
   readonly motivoSoloLectura = computed(() => {
     const d = this.diseno();
     if (!d) return '';
     if (!puedeEditar(this.rol())) return `Tu rol es ${this.rol()}: puedes navegar y revisar todos los niveles, pero no editar.`;
     const e = d.deploy.estado;
-    if (e === 'Desplegado') return 'Este diseño ya está desplegado y se muestra en solo lectura. Para proponer cambios, crea un diseño nuevo desde el inicio.';
+    if (e === 'Desplegado') return 'Este diseño ya está desplegado y se muestra en solo lectura: puedes mover las cajas para ordenarlo, pero no cambiar su contenido. Para proponer cambios, crea un diseño nuevo desde el inicio.';
     if (!estaAbierto(e)) return `Diseño ${etiquetaEstado(e).toLowerCase()}: reábrelo para editar.`;
     return '';
   });
@@ -154,7 +156,7 @@ export class DisenoStore {
 
   irANivel(id: string | null) { this.nivel.set(id); this.seleccion.set(null); }
 
-  /// Guarda posiciones del nivel en `vista.layout.nodos` (mezcla con lo ya guardado). Sin permiso, no hace nada.
+  /// Guarda posiciones del nivel en `vista.layout.nodos` (mezcla con lo ya guardado). Sin rol de edición, no hace nada.
   guardarPosiciones(nivel: string | null, pos: Posiciones) {
     return this.guardarLayout(nivel, previo => ({ ...previo, nodos: { ...(previo.nodos ?? {}), ...pos } }));
   }
@@ -175,7 +177,7 @@ export class DisenoStore {
 
   private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {
     const d = this.diseno();
-    if (!d || !this.editable()) return;
+    if (!d || !this.ordenable()) return;
     const k = clave(nivel);
     const layout = cambio(this.layouts()[k] ?? {});
     this.layouts.update(l => ({ ...l, [k]: layout }));

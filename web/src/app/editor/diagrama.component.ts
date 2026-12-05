@@ -70,7 +70,7 @@ import { TemaService } from '../core/tema.service';
     @media (max-width: 700px) { .hint { display: none; } }
   `,
   template: `
-    <ejs-diagram #d width="100%" height="100%" [class.ro]="!editable()"
+    <ejs-diagram #d width="100%" height="100%" [class.ro]="!ordenable()"
       [constraints]="restricciones" [tool]="herramientas" [snapSettings]="{ constraints: sinGrilla }"
       [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: editable() ? seleccionConExtremos : seleccionSinTiradores }"
       [getConnectorDefaults]="conectorEnDibujo" (sourcePointChange)="alMoverExtremo($event, 'o')" (targetPointChange)="alMoverExtremo($event, 'd')"
@@ -120,6 +120,8 @@ export class DiagramaComponent {
   readonly flechas = input.required<FlechaVista[]>();
   readonly posiciones = input.required<Posiciones>();
   readonly editable = input(false);
+  /// Arrastrar cajas y tramos de flecha (solo vista). Puede valer true aunque `editable` sea false.
+  readonly ordenable = input(false);
   /// Clave de la vista (pan y zoom) en localStorage: una por diseño y nivel.
   readonly claveVista = input.required<string>();
   readonly seleccionado = input<string | null>(null);
@@ -164,6 +166,7 @@ export class DiagramaComponent {
     effect(() => {
       const nodos = this.nodos(), flechas = this.flechas(), editable = this.editable(), clave = this.claveVista();
       this.puertos();
+      this.ordenable();
       this.tema.tema(); // los colores se leen al construir: cambiar de tema redibuja
       if (!this.listo()) return;
       untracked(() => this.reconstruir());
@@ -218,7 +221,7 @@ export class DiagramaComponent {
       id: aDiagrama(n.id), width: n.ancho, height: n.alto, offsetX: p.x + n.ancho / 2, offsetY: p.y + n.alto / 2,
       shape: { type: 'HTML' }, addInfo: n as unknown as object, ports,
       style: { fill: 'transparent', strokeWidth: 0 },
-      constraints: NodeConstraints.Select | NodeConstraints.PointerEvents | NodeConstraints.InConnect | NodeConstraints.OutConnect | NodeConstraints.HideThumbs | (editable ? NodeConstraints.Drag : 0),
+      constraints: NodeConstraints.Select | NodeConstraints.PointerEvents | NodeConstraints.InConnect | NodeConstraints.OutConnect | NodeConstraints.HideThumbs | (this.ordenable() ? NodeConstraints.Drag : 0),
     };
   }
 
@@ -239,7 +242,8 @@ export class DiagramaComponent {
         style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['etiqueta'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
       }],
       constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents
-        | (editable ? ConnectorConstraints.DragSourceEnd | ConnectorConstraints.DragTargetEnd | ConnectorConstraints.DragSegmentThumb : 0),
+        | (editable ? ConnectorConstraints.DragSourceEnd | ConnectorConstraints.DragTargetEnd : 0)
+        | (this.ordenable() ? ConnectorConstraints.DragSegmentThumb : 0),
     };
   }
 
