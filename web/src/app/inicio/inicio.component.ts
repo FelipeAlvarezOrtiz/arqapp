@@ -15,16 +15,15 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
 @Component({
   selector: 'app-inicio',
   imports: [RouterLink, NuevoProyectoDialog, NuevoDisenoDialog, DisenosDialog, ProyectoPanelComponent],
+  host: { '(document:click)': 'clicFuera($event)' },
   styles: `
     :host { display: block; padding: 20px 16px; max-width: 1100px; margin: 0 auto; }
-    :host:has(.cuerpo.con-panel) { max-width: 1440px; }
-    .cuerpo { display: grid; gap: 16px; align-items: start; }
-    .cuerpo.con-panel { grid-template-columns: minmax(0, 1fr) 380px; }
-    app-proyecto-panel { position: sticky; top: 16px; max-height: calc(100dvh - 96px); }
-    @media (width < 900px) {
-      .cuerpo.con-panel { grid-template-columns: minmax(0, 1fr); }
-      app-proyecto-panel { position: fixed; inset: 0 0 0 auto; width: min(420px, 100%); max-height: none; border-radius: 0; z-index: 5; box-shadow: -12px 0 32px color-mix(in srgb, var(--ink) 22%, transparent); }
-    }
+    /* El panel flota sobre la grilla: abrirlo no mueve las tarjetas, así el segundo clic cae en la misma. */
+    app-proyecto-panel { position: fixed; inset: 0 0 0 auto; width: min(420px, 100%); border-radius: 0; z-index: 5; box-shadow: -12px 0 32px color-mix(in srgb, var(--ink) 22%, transparent); }
+    .entra { animation: panel .18s ease-out; }
+    .sale { animation: panel .15s ease-in reverse; }
+    @keyframes panel { from { opacity: 0; transform: translateX(24px); } }
+    @media (prefers-reduced-motion: reduce) { .entra, .sale { animation: none; } }
     .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 16px; }
     h1 { margin: 0; font-size: 22px; }
     .sp { flex: 1; }
@@ -93,7 +92,6 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
           @if (gobernar()) { <label><input type="checkbox" [checked]="verBajas()" (change)="verBajas.set(!verBajas()); cargar()" /> Mostrar dados de baja</label> }
         </div>
       }
-      <div class="cuerpo" [class.con-panel]="elegido()">
       <div class="lista">
         @if (editor()) {
           <button class="nuevo" type="button" (click)="dialogo.set('proyecto')"><span aria-hidden="true">+</span>Nuevo proyecto</button>
@@ -138,11 +136,10 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
         } @empty { @if (lista.length) { <p class="empty">Ningún proyecto coincide con «{{ texto() }}».</p> } }
       </div>
       @if (elegido(); as p) {
-        <app-proyecto-panel id="detalle-proyecto" [proyecto]="p" [editor]="editor()" [gobernar]="gobernar()"
+        <app-proyecto-panel id="detalle-proyecto" animate.enter="entra" animate.leave="sale" [proyecto]="p" [editor]="editor()" [gobernar]="gobernar()"
           (cerrar)="cerrarPanel()" (cambiado)="cargar()" (verDisenos)="verDisenos.set(p)"
           (nuevoDiseno)="paraDiseno.set(p); dialogo.set('diseno')" />
       }
-      </div>
     } @else if (!error()) { <p class="empty">Cargando…</p> }
 
     @if (verDisenos(); as p) { <app-disenos [proyecto]="p" (cerrar)="verDisenos.set(null)" /> }
@@ -204,6 +201,11 @@ export class InicioComponent {
     const id = this.seleccion();
     this.seleccion.set(null);
     if (id) document.querySelector<HTMLElement>(`[aria-controls="detalle-proyecto"][aria-expanded="true"]`)?.focus();
+  }
+
+  /// Clic fuera del panel lo cierra. Las tarjetas (cambian de proyecto) y los diálogos abiertos desde el panel no cuentan como fuera.
+  clicFuera(e: MouseEvent) {
+    if (this.seleccion() && !(e.target as Element).closest('app-proyecto-panel, .proy, .ov')) this.seleccion.set(null);
   }
 
   valor(e: Event) { return (e.target as HTMLInputElement).value; }
