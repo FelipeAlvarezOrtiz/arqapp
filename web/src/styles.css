@@ -14,6 +14,12 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
 .btn.pri { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); font-weight: 600; }
 .link { background: none; border: 0; color: var(--accent); padding: 6px 0; font-size: 13px; }
+/* Respuesta al puntero: sin ella los botones se ven planos y no invitan al clic. */
+.btn { transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out; }
+.btn:hover:not(:disabled, [aria-disabled="true"]) { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--soft); }
+.btn.pri:hover:not(:disabled, [aria-disabled="true"]) { background: color-mix(in srgb, var(--pri) 85%, var(--ink)); border-color: color-mix(in srgb, var(--pri) 85%, var(--ink)); }
+.btn:active:not(:disabled, [aria-disabled="true"]) { scale: .97; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .chip { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--accentbg); color: var(--accent); white-space: nowrap; }
 .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .campo input { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 15px; }
