@@ -1,19 +1,25 @@
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { etiquetaEstado } from '../core/estados';
 import { MigasService } from '../core/migas.service';
-import { DiagramaComponent } from './diagrama.component';
+import { puedeEditar } from '../core/permisos';
+import { ConfirmarDialog } from './confirmar.dialog';
+import { CrearDialog, NuevoElemento } from './crear.dialog';
+import { Conexion, DiagramaComponent } from './diagrama.component';
+import { DuplicadoDialog } from './duplicado.dialog';
+import { PaletaComponent } from './paleta.component';
+import { PanelComponent } from './panel.component';
+import { PendientesComponent } from './pendientes.component';
 import { DisenoStore } from './diseno.store';
-import { Posiciones, posiciones } from './layout';
+import { Posiciones, Punto, posiciones } from './layout';
 import { nombreVisible } from './traductor';
 
 const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
 
 @Component({
   selector: 'app-editor',
-  imports: [RouterLink, DiagramaComponent],
+  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog],
   providers: [DisenoStore],
-  host: { '(document:keydown)': 'tecla($event)' },
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; }
     .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -28,6 +34,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
     .ro, .asis { padding: 8px 16px; background: var(--modbg); border-bottom: 1px solid var(--line); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .asis { background: var(--accentbg); }
     .app { display: flex; flex: 1; min-height: 0; }
+    @media (max-width: 900px) { .app { flex-wrap: wrap; overflow: auto; } }
     .mid { flex: 1; display: flex; flex-direction: column; min-height: 0; }
     app-diagrama { flex: 1; min-height: 0; }
   `,
@@ -40,6 +47,10 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <h1>{{ d.deploy.nombre }}</h1>
         <span class="chip" [class]="d.deploy.estado">{{ estado(d.deploy.estado) }}</span>
         <span class="sp"></span>
+        @if (puedeEditar()) {
+          <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.editable()" (click)="store.deshacer()">↶ Deshacer</button>
+          <button class="btn" type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" [disabled]="!store.editable()" (click)="store.rehacer()">↷ Rehacer</button>
+        }
       </div>
       <nav class="crumbs" aria-label="Niveles">
         @if (store.nivel()) {
@@ -62,12 +73,25 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         </div>
       }
       <div class="app">
+        @if (store.editable()) { <app-paleta (elegir)="abrirCrear($event)" /> }
         <div class="mid">
           <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [posiciones]="layout().posiciones"
             [editable]="store.editable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()"
-            (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" />
+            (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)"
+            (conectar)="conectar($event)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
+          <app-pendientes />
         </div>
+        <app-panel />
       </div>
+      @if (crear(); as c) {
+        <app-crear [catalogo]="store.catalogo()!" [tipo]="c.tipo" [permitidos]="permitidos()" (cerrar)="crear.set(null)" (crearElemento)="crearElemento($event)" />
+      }
+      @if (store.duplicados(); as dup) {
+        <app-duplicado [candidatas]="dup.candidatas" (usar)="store.usarExistente($event)" (crearIgual)="store.crearIgual(dup.creacion)" (cerrar)="store.duplicados.set(null)" />
+      }
+      @if (store.porBorrar(); as b) {
+        <app-confirmar titulo="Eliminar {{ b.nombre }}" [texto]="textoBorrar(b)" (aceptar)="store.borrar(b.id)" (cerrar)="store.porBorrar.set(null)" />
+      }
     } @else { <p class="empty" style="margin:16px">Cargando…</p> }
     @if (store.aviso()) { <div class="toast" role="status">{{ store.aviso() }}</div> }
   `,
@@ -88,11 +112,23 @@ export class EditorComponent {
     if (!this.store.editable()) return 'Este diseño no tiene contenido en este nivel.';
     return `${nivel ? nombreVisible(nivel) + ' está vacío' : 'El diseño está vacío'}: arrastra un elemento desde la paleta para empezar.`;
   });
+  readonly puedeEditar = computed(() => puedeEditar(this.store.rol()));
+  /// Diálogo de creación abierto: tipo (null = alta rápida Ctrl+K) y dónde soltarlo.
+  readonly crear = signal<{ tipo: string | null; pos?: Punto } | null>(null);
+  readonly permitidos = computed(() => {
+    const cat = this.store.catalogo(), n = this.store.ruta().at(-1);
+    return cat ? (n ? cat.tipos[n.tipo]?.hijos ?? [] : cat.raiz) : [];
+  });
+  private readonly diagrama = viewChild(DiagramaComponent);
   /// Componentes cuya posición calculada ya se guardó en esta apertura (se guarda una sola vez).
   private readonly ordenados = new Set<string>();
 
   constructor() {
-    effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); }); });
+    // En captura: Syncfusion procesa Supr/Ctrl+Z dentro del lienzo (y limpia la selección) antes de que la tecla llegue al documento.
+    const tecla = (e: KeyboardEvent) => this.tecla(e);
+    document.addEventListener('keydown', tecla, true);
+    inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', tecla, true));
+    effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); }); });
     effect(() => { const d = this.store.diseno(); this.migas.migas.set(d ? [d.deploy.codigo ?? d.deploy.nombre] : []); });
     effect(() => {
       const { posiciones: pos, nuevas } = this.layout();
@@ -107,8 +143,41 @@ export class EditorComponent {
 
   mover(p: Posiciones) { void this.store.guardarPosiciones(this.store.nivel(), p); }
 
+  abrirCrear(tipo: string | null, pos?: Punto) {
+    if (!this.store.editable()) return;
+    if (!pos && tipo) { const c = this.diagrama()?.centro(); if (c) pos = { x: c.x - 125 + Math.round(Math.random() * 60), y: c.y - 60 + Math.round(Math.random() * 60) }; }
+    this.crear.set({ tipo, pos });
+  }
+
+  crearElemento(e: NuevoElemento) {
+    const pos = this.crear()?.pos;
+    this.crear.set(null);
+    void this.store.crear({ tipo: e.tipo, nombre: e.nombre, descripcion: null, parentId: this.store.nivel(), props: e.props }, pos);
+  }
+
+  conectar(c: Conexion) { void this.store.conectar(c.origen, c.destino); }
+
+  textoBorrar(b: { cuantos: number; heredado: boolean }) {
+    return `Se eliminarán ${b.cuantos} elementos (el componente y todo su interior), con sus relaciones.`
+      + (b.heredado ? ' Lo heredado del mapa vigente queda dado de baja (rojo tachado); lo nuevo se borra.' : '') + ' Puedes deshacerlo.';
+  }
+
+  borrarSeleccion() {
+    const s = this.store.seleccion();
+    if (!s || !this.store.editable()) return;
+    if (s.tipo === 'nodo') { this.store.pedirBorrar(s.id); return; }
+    const f = this.store.vista().flechas.find(x => x.id === s.id);
+    const r = f?.relaciones.length === 1 ? this.store.diseno()?.relaciones.find(x => x.id === f.relaciones[0]) : undefined;
+    if (r && f && r.origenId === f.origen && r.destinoId === f.destino) void this.store.borrarRelacion(r.id);
+    else this.store.avisar('Esta flecha resume relaciones de niveles interiores: se eliminan donde nacen.');
+  }
+
   tecla(e: KeyboardEvent) {
-    if ((e.target as HTMLElement | null)?.closest?.('input,textarea,select,.ov')) return;
+    if (document.querySelector('.ov') || (e.target as HTMLElement | null)?.closest?.('input,textarea,select')) return;
+    const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) void this.store.rehacer(); else void this.store.deshacer(); return; }
+    if (ctrl && k === 'k') { e.preventDefault(); this.abrirCrear(null); return; }
+    if (e.key === 'Delete' || e.key === 'Supr') { e.stopPropagation(); this.borrarSeleccion(); return; }
     if (e.key === 'Escape' && this.store.nivel()) this.store.subir();
   }
 }

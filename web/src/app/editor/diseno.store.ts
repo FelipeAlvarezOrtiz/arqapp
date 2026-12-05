@@ -3,16 +3,32 @@ import { Api } from '../api/api';
 import { apiDeploysIdDisputasGet } from '../api/fn/api/api-deploys-id-disputas-get';
 import { apiDeploysIdGet } from '../api/fn/api/api-deploys-id-get';
 import { apiDeploysIdVistasPut } from '../api/fn/api/api-deploys-id-vistas-put';
-import { ComponenteDto, DisenoDetalle, Disputa, JsonObject } from '../api/models';
+import { apiDeploysIdComponentesPost } from '../api/fn/api/api-deploys-id-componentes-post';
+import { apiDeploysIdDuplicadosGet } from '../api/fn/api/api-deploys-id-duplicados-get';
+import { apiDeploysIdDesdeCatalogoPost } from '../api/fn/api/api-deploys-id-desde-catalogo-post';
+import { apiComponentesIdPatch } from '../api/fn/api/api-componentes-id-patch';
+import { apiComponentesIdDelete } from '../api/fn/api/api-componentes-id-delete';
+import { apiDeploysIdRelacionesPost } from '../api/fn/api/api-deploys-id-relaciones-post';
+import { apiRelacionesIdPatch } from '../api/fn/api/api-relaciones-id-patch';
+import { apiRelacionesIdDelete } from '../api/fn/api/api-relaciones-id-delete';
+import { apiDeploysIdDeshacerPost } from '../api/fn/api/api-deploys-id-deshacer-post';
+import { apiDeploysIdRehacerPost } from '../api/fn/api/api-deploys-id-rehacer-post';
+import { apiUsuariosGet } from '../api/fn/api/api-usuarios-get';
+import {
+  ComponenteDto, CrearComponenteCommand, DisenoDetalle, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
+  PiezaCatalogo, RelacionDto, ResultadoDeshacer,
+} from '../api/models';
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
-import { Posiciones } from './layout';
-import { indice, listaPendientes, traducir } from './traductor';
+import { Posiciones, Punto } from './layout';
+import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
 export type Layout = { nodos?: Posiciones; [k: string]: unknown };
+export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
+export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };
 
 /// Estado del editor: el modelo es el del servidor (GET /api/deploys/{id}); cada mutación llama a la API y recarga.
@@ -133,6 +149,122 @@ export class DisenoStore {
     this.layouts.update(l => ({ ...l, [k]: layout }));
     try { await this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }); }
     catch (e) { this.avisar(mensajeError(e)); }
+  }
+
+  // ---------- edición (Task 6): cada mutación llama a la API y recarga el diseño ----------
+
+  /// Coincidencias del catálogo al crear: el editor muestra el diálogo y no se crea hasta elegir.
+  readonly duplicados = signal<{ candidatas: PiezaCatalogo[]; creacion: Creacion } | null>(null);
+  /// Borrado que pide confirmación (subárbol con más de un elemento).
+  readonly porBorrar = signal<{ id: string; nombre: string; cuantos: number; heredado: boolean } | null>(null);
+  /// Personas para "Asignado a". GET /api/usuarios es solo de Administrador: para los demás queda solo uno mismo.
+  readonly personas = signal<Persona[]>([]);
+
+  async cargarPersonas() {
+    const yo = this.sesion.usuario();
+    try { this.personas.set((await this.api.invoke(apiUsuariosGet)).filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }))); }
+    catch { this.personas.set(yo ? [{ id: yo.id, nombre: yo.nombre }] : []); }
+  }
+
+  /// Llama a la API; pase lo que pase, recarga. Un error se muestra con el texto de la API.
+  private async mutar<T>(fn: (deployId: string) => Promise<T>): Promise<T | undefined> {
+    const d = this.diseno();
+    if (!d) return undefined;
+    try {
+      const r = await fn(d.deploy.id);
+      await this.recargar();
+      return r;
+    } catch (e) {
+      let m = mensajeError(e);
+      if ((e as { status?: number }).status === 409 && m.startsWith('Otra persona')) m = 'Otra persona modificó esto; se recargó.';
+      await this.recargar();
+      this.avisar(m);
+      return undefined;
+    }
+  }
+
+  /// Crear: antes se consultan duplicados en el catálogo; si hay, se abre el diálogo.
+  async crear(cmd: CrearComponenteCommand, pos?: Punto) {
+    const d = this.diseno();
+    if (!d) return;
+    try {
+      const candidatas = await this.api.invoke(apiDeploysIdDuplicadosGet, {
+        id: d.deploy.id, tipo: cmd.tipo, nombre: cmd.nombre, parentId: cmd.parentId ?? undefined,
+        method: cmd.tipo === 'endpoint' ? String((cmd.props as Record<string, unknown> | null)?.['method'] ?? 'GET') : undefined,
+      });
+      if (candidatas.length) { this.duplicados.set({ candidatas, creacion: { cmd, pos } }); return; }
+    } catch { /* si la consulta falla, se crea igual: la API valida */ }
+    await this.crearIgual({ cmd, pos });
+  }
+
+  async crearIgual({ cmd, pos }: Creacion) {
+    this.duplicados.set(null);
+    const r = await this.mutar(async id => {
+      const c = await this.api.invoke(apiDeploysIdComponentesPost, { id, body: cmd });
+      if (pos) await this.guardarPosiciones(cmd.parentId, { [c.id]: pos });
+      return c;
+    });
+    if (r) this.seleccion.set({ tipo: 'nodo', id: r.id });
+  }
+
+  async usarExistente(piezaId: string) {
+    this.duplicados.set(null);
+    const r = await this.mutar(id => this.api.invoke(apiDeploysIdDesdeCatalogoPost, { id, body: { piezaId } }));
+    if (r) this.ir(r.componenteId);
+  }
+
+  /// PATCH con la versión que se tiene; null = sin cambio.
+  editar(c: ComponenteDto, cambios: Partial<EditarComponenteCommand>) {
+    const body: EditarComponenteCommand = { version: c.version, nombre: null, descripcion: null, props: null, asignadoA: null, estadoCambio: null, ...cambios };
+    return this.mutar(() => this.api.invoke(apiComponentesIdPatch, { id: c.id, body }));
+  }
+
+  editarRelacion(r: RelacionDto, cambios: Partial<EditarRelacionCommand>) {
+    const body: EditarRelacionCommand = { version: r.version, orden: null, props: null, estadoCambio: null, ...cambios };
+    return this.mutar(() => this.api.invoke(apiRelacionesIdPatch, { id: r.id, body }));
+  }
+
+  /// El tipo lo infiere la API. Si es acceso a datos, parte con SELECT y el acceso por defecto de la API dueña.
+  async conectar(origenId: string, destinoId: string, orden?: number) {
+    if (!this.editable()) return;
+    const por = this.por(), destino = por.get(destinoId);
+    let props: JsonObject | null = null;
+    if (destino && (DBO.has(destino.tipo) || destino.tipo === 'db')) {
+      let raiz = por.get(origenId);
+      while (raiz?.parentId) raiz = por.get(raiz.parentId);
+      const exec = destino.tipo === 'function' || destino.tipo === 'procedure';
+      props = { op: exec ? 'EXEC' : 'SELECT', acc: String((raiz?.props as Record<string, unknown>)?.['acceso'] ?? 'EF Core') } as JsonObject;
+    }
+    await this.mutar(id => this.api.invoke(apiDeploysIdRelacionesPost, { id, body: { origenId, destinoId, tipo: null, orden: orden ?? null, props } }));
+  }
+
+  borrarRelacion(id: string) { return this.mutar(() => this.api.invoke(apiRelacionesIdDelete, { id })); }
+
+  /// Supr / botón Eliminar: pide confirmación si el subárbol tiene más de un elemento.
+  pedirBorrar(id: string) {
+    const d = this.diseno(), c = this.por().get(id);
+    if (!d || !c || !this.editable()) return;
+    const cuantos = d.componentes.filter(x => esDescendiente(x.id, id, this.por())).length;
+    if (cuantos > 1) this.porBorrar.set({ id, nombre: nombreVisible(c), cuantos, heredado: !!c.baseId });
+    else void this.borrar(id);
+  }
+
+  async borrar(id: string) {
+    this.porBorrar.set(null);
+    const heredado = !!this.por().get(id)?.baseId;
+    await this.mutar(() => this.api.invoke(apiComponentesIdDelete, { id }));
+    if (this.seleccion()?.id === id && !this.por().has(id)) this.seleccion.set(null);
+    if (heredado) this.avisar('Quedó dado de baja en este diseño (se muestra en rojo tachado).');
+  }
+
+  deshacer() { return this.deshacerORehacer(apiDeploysIdDeshacerPost, 'Deshecho', 'No hay cambios tuyos para deshacer.'); }
+  rehacer() { return this.deshacerORehacer(apiDeploysIdRehacerPost, 'Rehecho', 'No hay cambios para rehacer.'); }
+
+  private async deshacerORehacer(fn: typeof apiDeploysIdDeshacerPost, hecho: string, nada: string) {
+    if (!this.editable()) return;
+    const r: ResultadoDeshacer | undefined = await this.mutar(id => this.api.invoke(fn, { id }));
+    if (!r) return; // Rechazado llega como 409 y mutar ya mostró la descripción de la API
+    this.avisar(r.descripcion || (r.estado === 'Hecho' ? hecho + '.' : nada));
   }
 
   avisar(texto: string) {

@@ -3,7 +3,7 @@ import { Component, ElementRef, effect, inject, input, output, signal, untracked
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
   ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, ISelectionChangeEventArgs, NodeConstraints,
-  NodeModel, PointPortModel, PortConstraints, PortVisibility, SnapConstraints,
+  NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
 } from '@syncfusion/ej2-angular-diagrams';
 import { Posiciones } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
@@ -55,7 +55,7 @@ interface Vista { x: number; y: number; z: number }
   template: `
     <ejs-diagram #d width="100%" height="100%" [class.ro]="!editable()"
       [constraints]="restricciones" [tool]="herramientas" [snapSettings]="{ constraints: sinGrilla }"
-      [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }"
+      [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: seleccionSinTiradores }"
       (created)="listo.set(true)" (selectionChange)="alSeleccionar($event)" (doubleClick)="alDobleClic($event)"
       (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()">
       <ng-template #nodeTemplate let-data>
@@ -113,6 +113,7 @@ export class DiagramaComponent {
   readonly restricciones = DiagramConstraints.Default & ~DiagramConstraints.UndoRedo;
   readonly herramientas = DiagramTools.SingleSelect | DiagramTools.ZoomPan;
   readonly sinGrilla = SnapConstraints.None;
+  readonly seleccionSinTiradores = SelectorConstraints.All & ~(SelectorConstraints.ResizeAll | SelectorConstraints.Rotate | SelectorConstraints.ConnectorSourceThumb | SelectorConstraints.ConnectorTargetThumb);
 
   private construyendo = false;
   private claveActual = '';

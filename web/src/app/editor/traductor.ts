@@ -19,7 +19,7 @@ export interface FlechaVista {
   estado: Estado; etiqueta: string; asincrona: boolean; relaciones: string[];
 }
 
-export const KINDS: Record<string, string> = {
+export const KINDS: Record<string, string | undefined> = {
   rest: 'REST (síncrona)', datos: 'Acceso a datos', publica: 'Publica mensaje', consume: 'Consume de cola', correo: 'Envía correo', usa: 'Dependencia (UML)', fk: 'Llave foránea',
 };
 const ASYNC = new Set(['publica', 'consume', 'correo']);
