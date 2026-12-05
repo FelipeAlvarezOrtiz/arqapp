@@ -9,6 +9,7 @@ namespace ArqApp.Auth;
 
 public record NuevaCuenta(string Email, string Nombre, string Password);
 public record Credenciales(string Email, string Password);
+public record UsuarioActual(Guid Id, string Email, string Nombre, string? Rol);
 
 public static class AuthEndpoints
 {
@@ -55,7 +56,7 @@ public static class AuthEndpoints
         {
             var u = await um.GetUserAsync(p);
             if (u is null) return Results.Unauthorized();
-            return Results.Ok(new { id = u.Id, email = u.Email, nombre = u.Nombre, rol = p.FindFirstValue(ClaimTypes.Role) });
-        }).RequireAuthorization();
+            return Results.Ok(new UsuarioActual(u.Id, u.Email!, u.Nombre, p.FindFirstValue(ClaimTypes.Role)));
+        }).RequireAuthorization().Produces<UsuarioActual>().Produces(401);
     }
 }

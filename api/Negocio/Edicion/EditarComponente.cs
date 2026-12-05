@@ -7,7 +7,8 @@ namespace ArqApp.Negocio.Edicion;
 
 public sealed class EditarComponente
 {
-    public sealed record EditarComponenteCommand(uint Version, string? Nombre, string? Descripcion, JsonObject? Props, Guid? AsignadoA, EstadoCambio? EstadoCambio);
+    public sealed record EditarComponenteCommand(uint Version, string? Nombre, string? Descripcion, JsonObject? Props, Guid? AsignadoA, EstadoCambio? EstadoCambio, bool? QuitarAsignado = null);
+    // Descripcion: "" la limpia (null = sin cambio). AsignadoA: QuitarAsignado=true lo limpia.
 
     public sealed class Handler(AppDbContext db)
     {
@@ -34,7 +35,8 @@ public sealed class EditarComponente
             if (c.Nombre is not null) e.Nombre = c.Nombre.Trim();
             if (c.Descripcion is not null) e.Descripcion = c.Descripcion;
             if (c.Props is not null) e.Props = c.Props;
-            if (c.AsignadoA is { } a) e.AsignadoA = a;
+            if (c.QuitarAsignado == true) e.AsignadoA = null;
+            else if (c.AsignadoA is { } a) e.AsignadoA = a;
             if (c.EstadoCambio == EstadoCambio.Baja) await EliminarComponente.DarDeBajaAsync(db, e, ct); // en cascada, como DELETE
             else if (c.EstadoCambio is { } nuevo) e.EstadoCambio = nuevo;
             else if (contenido && e.BaseId is not null && e.EstadoCambio == EstadoCambio.Existente) e.EstadoCambio = EstadoCambio.Modificado;

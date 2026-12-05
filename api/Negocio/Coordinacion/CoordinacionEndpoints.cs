@@ -22,6 +22,6 @@ public static class CoordinacionEndpoints
         g.MapPost("/deploys/{id:guid}/actualizar", async (Guid id, ActualizarDiseno.ActualizarDisenoCommand c, ActualizarDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp())
             .RequireAuthorization(Politicas.Editar)
-            .Produces(204).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
+            .Produces(204).ProducesProblem(400).ProducesProblem(404).Produces<ProblemaActualizacion>(409, "application/problem+json");
     }
 }

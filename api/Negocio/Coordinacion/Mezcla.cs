@@ -9,6 +9,8 @@ public sealed record FotoRelacion(Guid DestinoPieza, string Tipo, int? Orden, Js
 public sealed record FotoPieza(string Tipo, string Nombre, string? Descripcion, JsonObject Props, Guid? PadrePieza, EstadoCambio Estado, IReadOnlyList<FotoRelacion> Relaciones);
 /// `Desplegada` null = la pieza fue retirada en lo desplegado.
 public sealed record Conflicto(Guid PiezaId, string Tipo, string Nombre, FotoPieza Mia, FotoPieza? Desplegada);
+/// Forma del 409 de /actualizar con conflictos sin resolver (ProblemDetails con `detalle`), declarada para el cliente generado.
+public sealed record ProblemaActualizacion(string? Type, string? Title, int? Status, string? Detail, IReadOnlyList<Conflicto> Detalle);
 public sealed record PlanActualizacion(int Automaticos, int Nuevas, IReadOnlyList<Conflicto> Conflictos);
 
 /// Mezcla de tres vías por pieza: base (de la que partió el diseño), mía (el diseño) y desplegada (la versión vigente).

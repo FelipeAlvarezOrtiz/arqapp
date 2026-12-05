@@ -70,6 +70,10 @@ builder.Services.AddMcpServer()
 
 var app = builder.Build();
 
+// Al compilar, GetDocument.Insider arranca la app solo para leer el OpenAPI: sin tocar la base.
+var generandoOpenApi = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+
+if (!generandoOpenApi)
 using (var scope = app.Services.CreateScope())
 {
     if (app.Environment.IsDevelopment())
@@ -91,6 +95,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+app.UseStaticFiles();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
 app.Use(async (ctx, next) =>
@@ -120,6 +125,8 @@ app.MapCoordinacion();
 app.MapImpacto();
 app.MapTokensMcp();
 app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
+// La SPA: cualquier ruta que no sea /api ni /mcp devuelve index.html (un /api inexistente sigue dando 404).
+app.MapFallbackToFile("/{**ruta:regex(^(?!api(/|$)|mcp(/|$)).*$)}", "index.html");
 
 app.Run();
 

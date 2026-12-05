@@ -2,12 +2,19 @@
 
   <PropertyGroup>
     <RootNamespace>ArqApp</RootNamespace>
+    <!-- Al compilar se escribe web/openapi/api.json (versionado): de ahí sale el cliente de Angular. -->
+    <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
+    <OpenApiDocumentsDirectory>../web/openapi</OpenApiDocumentsDirectory>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
@@ -20,5 +27,15 @@
   <ItemGroup>
     <Content Include="../catalog/tipos.json" Link="catalog/tipos.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Solo en `dotnet publish`: compila Angular y lo copia a wwwroot. build y test no dependen de Node. -->
+  <Target Name="PublishWeb" BeforeTargets="ComputeFilesToPublish">
+    <Exec Command="npm ci" WorkingDirectory="../web" />
+    <Exec Command="npm run build" WorkingDirectory="../web" />
+    <ItemGroup>
+      <WebDist Include="../web/dist/web/browser/**" />
+      <ResolvedFileToPublish Include="@(WebDist)" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
 </Project>
