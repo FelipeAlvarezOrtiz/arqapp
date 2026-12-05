@@ -45,7 +45,7 @@ public sealed class Candidatas(AppDbContext db, Vigencia vigencia)
         var duenos = await (from pz in db.Piezas.AsNoTracking()
                             join p in db.Proyectos.AsNoTracking() on pz.ProyectoDuenoId equals p.Id
                             where piezas.Contains(pz.Id)
-                            select new { pz.Id, Ref = new ProyectoRef(p.Id, p.Nombre) }).ToDictionaryAsync(x => x.Id, x => x.Ref, ct);
+                            select new { pz.Id, Ref = new ProyectoRef(p.Id, p.Nombre, p.DadoDeBajaEn, p.ObsolescenciaEl) }).ToDictionaryAsync(x => x.Id, x => x.Ref, ct);
         var deployIds = lista.Select(x => x.C.DeployId).Distinct().ToList();
         var deploys = await db.Deploys.AsNoTracking().Where(d => deployIds.Contains(d.Id)).ToDictionaryAsync(d => d.Id, d => new DeployRef(d.Id, d.Codigo), ct);
         return lista.Select(x =>

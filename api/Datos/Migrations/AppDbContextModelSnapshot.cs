@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204201643_Inicial";
+    public override string LastMigrationId => "20261205140242_ProyectoBaja";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -302,6 +302,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("creado_por");
 
+                b.Property<DateTimeOffset?>("DadoDeBajaEn")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dado_de_baja_en");
+
+                b.Property<Guid?>("DadoDeBajaPor")
+                    .HasColumnType("uuid")
+                    .HasColumnName("dado_de_baja_por");
+
                 b.Property<string>("Descripcion")
                     .HasColumnType("text")
                     .HasColumnName("descripcion");
@@ -311,6 +319,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("nombre");
 
+                b.Property<DateOnly?>("ObsolescenciaEl")
+                    .HasColumnType("date")
+                    .HasColumnName("obsolescencia_el");
+
                 b.Property<string>("Origen")
                     .IsRequired()
                     .HasColumnType("text")
@@ -318,6 +330,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_proyecto");
+
+                b.HasIndex("DadoDeBajaPor")
+                    .HasDatabaseName("ix_proyecto_dado_de_baja_por");
 
                 b.ToTable("proyecto");
             });
@@ -791,6 +806,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_pieza_proyecto_proyecto_dueno_id");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.Proyecto", b =>
+            {
+                b.HasOne("ArqApp.Datos.Usuario", null)
+                    .WithMany()
+                    .HasForeignKey("DadoDeBajaPor")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_proyecto_asp_net_users_dado_de_baja_por");
             });
 
         modelBuilder.Entity("ArqApp.Datos.Relacion", b =>

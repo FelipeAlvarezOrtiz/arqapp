@@ -30,6 +30,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
     {
         base.OnModelCreating(b);
 
+        b.Entity<Proyecto>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.DadoDeBajaPor);
         b.Entity<Pieza>().HasOne<Proyecto>().WithMany().HasForeignKey(x => x.ProyectoDuenoId);
 
         b.Entity<Deploy>(e =>
@@ -71,7 +72,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
         b.Entity<TokenMcp>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId);
 
         // Nunca se borra en cascada: borrar historia por accidente es pérdida de datos.
-        Type[] propias = [typeof(Pieza), typeof(Deploy), typeof(Componente), typeof(Relacion), typeof(Vista), typeof(Operacion), typeof(TokenMcp)];
+        Type[] propias = [typeof(Proyecto), typeof(Pieza), typeof(Deploy), typeof(Componente), typeof(Relacion), typeof(Vista), typeof(Operacion), typeof(TokenMcp)];
         foreach (var fk in propias.SelectMany(t => b.Entity(t).Metadata.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.Restrict;
     }

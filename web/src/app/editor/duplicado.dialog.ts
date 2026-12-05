@@ -1,5 +1,6 @@
 import { Component, input, output } from '@angular/core';
 import { PiezaCatalogo } from '../api/models';
+import { avisoProyecto } from '../core/estados';
 
 /// Antes de crear, si el catálogo ya tiene una pieza igual: usar la existente o crear igual.
 @Component({
@@ -21,6 +22,7 @@ import { PiezaCatalogo } from '../api/models';
                 <b class="mono">{{ p.nombre }}</b>
                 <span class="ruta mono">{{ p.ruta.join(' › ') }}</span>
                 <span class="note">De {{ p.proyectoDueno.nombre }}{{ p.deploy?.codigo ? ' · vigente en ' + p.deploy!.codigo : '' }}{{ p.descripcion ? ' · ' + p.descripcion : '' }}</span>
+                @if (aviso(p.proyectoDueno); as a) { <span class="note" role="note">⚠ {{ a }}</span> }
                 <div><button class="btn pri" type="button" (click)="usar.emit(p.piezaId)">Usar la existente</button></div>
               </li>
             }
@@ -39,4 +41,5 @@ export class DuplicadoDialog {
   readonly usar = output<string>();
   readonly crearIgual = output<void>();
   readonly cerrar = output<void>();
+  readonly aviso = avisoProyecto;
 }

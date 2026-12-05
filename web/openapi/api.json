@@ -351,6 +351,15 @@
         "tags": [
           "api"
         ],
+        "parameters": [
+          {
+            "name": "bajas",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -361,6 +370,135 @@
                   "items": {
                     "$ref": "#/components/schemas/ProyectoResumen"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proyectos/{id}/baja": {
+      "put": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DarDeBajaCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proyectos/{id}/obsolescencia": {
+      "put": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramarObsolescenciaCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proyectos/{id}": {
+      "delete": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -417,6 +555,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1770,6 +1918,22 @@
           }
         }
       },
+      "Baja": {
+        "required": [
+          "en",
+          "por"
+        ],
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "por": {
+            "type": "string"
+          }
+        }
+      },
       "BloqueoAprobacion": {
         "required": [
           "sinCodigo",
@@ -2136,6 +2300,17 @@
           }
         }
       },
+      "DarDeBajaCommand": {
+        "required": [
+          "baja"
+        ],
+        "type": "object",
+        "properties": {
+          "baja": {
+            "type": "boolean"
+          }
+        }
+      },
       "Dependiente": {
         "required": [
           "piezaId",
@@ -2280,33 +2455,6 @@
           }
         }
       },
-      "DisenoAbierto": {
-        "required": [
-          "id",
-          "codigo",
-          "nombre",
-          "estado"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "codigo": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "nombre": {
-            "type": "string"
-          },
-          "estado": {
-            "$ref": "#/components/schemas/EstadoDeploy"
-          }
-        }
-      },
       "DisenoDetalle": {
         "required": [
           "deploy",
@@ -2350,6 +2498,46 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "DisenoResumen": {
+        "required": [
+          "id",
+          "codigo",
+          "nombre",
+          "estado",
+          "fecha",
+          "desplegadoEn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "codigo": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoDeploy"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date"
+          },
+          "desplegadoEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3045,6 +3233,21 @@
           }
         }
       },
+      "ProgramarObsolescenciaCommand": {
+        "required": [
+          "fecha"
+        ],
+        "type": "object",
+        "properties": {
+          "fecha": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
       "ProyectoRef": {
         "required": [
           "id",
@@ -3058,6 +3261,20 @@
           },
           "nombre": {
             "type": "string"
+          },
+          "dadoDeBajaEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "obsolescenciaEl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -3067,7 +3284,12 @@
           "nombre",
           "origen",
           "vigente",
-          "abiertos"
+          "abiertos",
+          "desplegados",
+          "actualizadoEn",
+          "baja",
+          "obsolescenciaEl",
+          "dependencias"
         ],
         "type": "object",
         "properties": {
@@ -3094,7 +3316,40 @@
           "abiertos": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DisenoAbierto"
+              "$ref": "#/components/schemas/DisenoResumen"
+            }
+          },
+          "desplegados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DisenoResumen"
+            }
+          },
+          "actualizadoEn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "baja": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Baja"
+              }
+            ]
+          },
+          "obsolescenciaEl": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "dependencias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProyectoRef"
             }
           }
         }

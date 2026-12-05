@@ -10,11 +10,13 @@ import { RequestBuilder } from '../../request-builder';
 import { ProyectoResumen } from '../../models/proyecto-resumen';
 
 export interface ApiProyectosGet$Params {
+  bajas?: boolean;
 }
 
 export function apiProyectosGet(http: HttpClient, rootUrl: string, params?: ApiProyectosGet$Params, context?: HttpContext): Observable<StrictHttpResponse<Array<ProyectoResumen>>> {
   const rb = new RequestBuilder(rootUrl, apiProyectosGet.PATH, 'get');
   if (params) {
+    rb.query('bajas', params.bajas, {});
   }
 
   return http.request(

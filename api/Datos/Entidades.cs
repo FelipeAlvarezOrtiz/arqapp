@@ -18,6 +18,11 @@ public class Proyecto
     public OrigenProyecto Origen { get; set; }
     public DateTimeOffset CreadoEn { get; set; }
     public Guid CreadoPor { get; set; }
+    /// Baja lógica: el proyecto deja de verse salvo para el Administrador.
+    public DateTimeOffset? DadoDeBajaEn { get; set; }
+    public Guid? DadoDeBajaPor { get; set; }
+    /// Obsolescencia programada: solo avisa a quienes dependen del proyecto; la baja sigue siendo manual.
+    public DateOnly? ObsolescenciaEl { get; set; }
 }
 
 /// Identidad global y estable de una pieza; su contenido vive en sus versiones (Componente).

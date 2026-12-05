@@ -16,14 +16,28 @@ public sealed class ValidarArquitectura
     private static readonly HashSet<string> ConCuerpo = ["POST", "PUT", "PATCH"];
     private static readonly HashSet<string> RaroEnSoap = ["PUT", "PATCH", "DELETE"];
 
-    public sealed class Handler(AppDbContext db, CatalogoTipos cat)
+    public sealed class Handler(AppDbContext db, CatalogoTipos cat, TimeProvider reloj)
     {
         public async Task<Result<IReadOnlyList<Hallazgo>>> Handle(Guid deployId, CancellationToken ct)
         {
-            if (!await db.Deploys.AnyAsync(x => x.Id == deployId, ct)) return Result<IReadOnlyList<Hallazgo>>.NotFound("El diseño no existe.");
+            var d = await db.Deploys.AsNoTracking().FirstOrDefaultAsync(x => x.Id == deployId, ct);
+            if (d is null) return Result<IReadOnlyList<Hallazgo>>.NotFound("El diseño no existe.");
             var comps = await db.Componentes.AsNoTracking().Where(c => c.DeployId == deployId).ToListAsync(ct);
             var rels = await db.Relaciones.AsNoTracking().Where(r => r.DeployId == deployId).ToListAsync(ct);
-            return Result<IReadOnlyList<Hallazgo>>.Success(Revisar(cat, comps, rels));
+            var r = Revisar(cat, comps, rels);
+            // Piezas de otros proyectos dados de baja o con obsolescencia programada.
+            var deps = await (from c in db.Componentes.AsNoTracking()
+                              join pz in db.Piezas.AsNoTracking() on c.PiezaId equals pz.Id
+                              join p in db.Proyectos.AsNoTracking() on pz.ProyectoDuenoId equals p.Id
+                              where c.DeployId == deployId && c.EstadoCambio != EstadoCambio.Baja && p.Id != d.ProyectoId
+                                    && (p.DadoDeBajaEn != null || p.ObsolescenciaEl != null)
+                              select new { p.Nombre, p.DadoDeBajaEn, p.ObsolescenciaEl }).Distinct().ToListAsync(ct);
+            var hoy = Calendario.Hoy(reloj);
+            foreach (var p in deps.OrderBy(x => x.Nombre, StringComparer.Ordinal))
+                r.Add(new(null, p.DadoDeBajaEn is not null ? $"Usa piezas de `{p.Nombre}`, que está dado de baja."
+                    : p.ObsolescenciaEl < hoy ? $"Usa piezas de `{p.Nombre}`, cuya baja estaba proyectada para el {p.ObsolescenciaEl:dd-MM-yyyy}."
+                    : $"Usa piezas de `{p.Nombre}`, que se proyecta dar de baja el {p.ObsolescenciaEl:dd-MM-yyyy}."));
+            return Result<IReadOnlyList<Hallazgo>>.Success(r);
         }
     }
 

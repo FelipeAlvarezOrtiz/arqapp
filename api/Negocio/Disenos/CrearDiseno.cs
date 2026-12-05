@@ -14,7 +14,9 @@ public sealed class CrearDiseno
     {
         public async Task<Result<CrearDisenoResponse>> Handle(Guid proyectoId, CrearDisenoCommand c, CancellationToken ct)
         {
-            if (!await db.Proyectos.AnyAsync(p => p.Id == proyectoId, ct)) return Result<CrearDisenoResponse>.NotFound("El proyecto no existe.");
+            var proyecto = await db.Proyectos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == proyectoId, ct);
+            if (proyecto is null) return Result<CrearDisenoResponse>.NotFound("El proyecto no existe.");
+            if (proyecto.DadoDeBajaEn is not null) return Result<CrearDisenoResponse>.Conflict("El proyecto está dado de baja.");
             if (string.IsNullOrWhiteSpace(c.Nombre)) return Result<CrearDisenoResponse>.Failure("El diseño necesita un nombre.");
 
             var d = new Deploy

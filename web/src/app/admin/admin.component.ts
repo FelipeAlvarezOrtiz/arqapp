@@ -8,7 +8,7 @@ import { UsuarioResumen } from '../api/models';
 import { MigasService } from '../core/migas.service';
 import { mensajeError } from '../core/sesion.service';
 
-export const ROLES = ['Administrador', 'Editor', 'Revisor', 'Lector'];
+export const ROLES = ['Administrador', 'Arquitecto', 'Editor', 'Revisor', 'Lector'];
 
 /// Administración de cuentas (solo Administrador; la API lo hace cumplir y la ruta lleva un guard).
 @Component({

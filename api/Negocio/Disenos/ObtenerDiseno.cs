@@ -18,7 +18,7 @@ public sealed class ObtenerDiseno
             var duenos = await (from pz in db.Piezas.AsNoTracking()
                                 join p in db.Proyectos.AsNoTracking() on pz.ProyectoDuenoId equals p.Id
                                 where db.Componentes.Any(c => c.DeployId == deployId && c.PiezaId == pz.Id)
-                                select new { pz.Id, Ref = new ProyectoRef(p.Id, p.Nombre) }).ToDictionaryAsync(x => x.Id, x => x.Ref, ct);
+                                select new { pz.Id, Ref = new ProyectoRef(p.Id, p.Nombre, p.DadoDeBajaEn, p.ObsolescenciaEl) }).ToDictionaryAsync(x => x.Id, x => x.Ref, ct);
             var rels = await db.Relaciones.AsNoTracking().Where(r => r.DeployId == deployId).ToListAsync(ct);
             var vistas = await db.Vistas.AsNoTracking().Where(v => v.DeployId == deployId).ToListAsync(ct);
 

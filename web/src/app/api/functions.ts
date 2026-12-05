@@ -27,6 +27,12 @@ export type { ApiProyectosGet$Params as ApiProyectosGet$Params } from './fn/api/
 export { apiProyectosGet as apiProyectosGet } from './fn/api/api-proyectos-get';
 export type { ApiProyectosPost$Params as ApiProyectosPost$Params } from './fn/api/api-proyectos-post';
 export { apiProyectosPost as apiProyectosPost } from './fn/api/api-proyectos-post';
+export type { ApiProyectosIdBajaPut$Params as ApiProyectosIdBajaPut$Params } from './fn/api/api-proyectos-id-baja-put';
+export { apiProyectosIdBajaPut as apiProyectosIdBajaPut } from './fn/api/api-proyectos-id-baja-put';
+export type { ApiProyectosIdObsolescenciaPut$Params as ApiProyectosIdObsolescenciaPut$Params } from './fn/api/api-proyectos-id-obsolescencia-put';
+export { apiProyectosIdObsolescenciaPut as apiProyectosIdObsolescenciaPut } from './fn/api/api-proyectos-id-obsolescencia-put';
+export type { ApiProyectosIdDelete$Params as ApiProyectosIdDelete$Params } from './fn/api/api-proyectos-id-delete';
+export { apiProyectosIdDelete as apiProyectosIdDelete } from './fn/api/api-proyectos-id-delete';
 export type { ApiProyectosIdDisenosPost$Params as ApiProyectosIdDisenosPost$Params } from './fn/api/api-proyectos-id-disenos-post';
 export { apiProyectosIdDisenosPost as apiProyectosIdDisenosPost } from './fn/api/api-proyectos-id-disenos-post';
 export type { ApiDeploysIdGet$Params as ApiDeploysIdGet$Params } from './fn/api/api-deploys-id-get';

@@ -3,6 +3,7 @@ import { Api } from '../api/api';
 import { apiCatalogoPiezasGet } from '../api/fn/api/api-catalogo-piezas-get';
 import { PiezaCatalogo } from '../api/models';
 import { CatalogoService } from '../core/catalogo.service';
+import { avisoProyecto } from '../core/estados';
 import { mensajeError } from '../core/sesion.service';
 import { DependientesComponent } from './dependientes.component';
 
@@ -38,6 +39,7 @@ export const ESPERA_BUSQUEDA_MS = 300;
           <div class="fila"><b class="mono">{{ p.nombre }}</b><span class="chip">{{ etiqueta(p.tipo) }}</span></div>
           <span class="ruta mono">{{ p.ruta.join(' › ') }}</span>
           <span class="note">De {{ p.proyectoDueno.nombre }} · {{ p.origen }}{{ p.deploy?.codigo ? ' · en ' + p.deploy!.codigo : '' }}</span>
+          @if (aviso(p.proyectoDueno); as a) { <span class="note" role="note">⚠ {{ a }}</span> }
           @if (p.descripcion) { <span>{{ p.descripcion }}</span> }
           <div class="fila">
             <button class="link" type="button" [attr.aria-expanded]="abierta() === p.piezaId" (click)="abierta.set(abierta() === p.piezaId ? null : p.piezaId)">Quién la usa</button>
@@ -62,6 +64,7 @@ export class BuscadorComponent {
   readonly cargando = signal(false);
   readonly error = signal('');
   readonly abierta = signal<string | null>(null);
+  readonly aviso = avisoProyecto;
   readonly tipos = computed(() => Object.entries(this.cat.catalogo()?.tipos ?? {}).map(([k, t]) => [k, t.etiqueta] as const).sort((a, b) => a[1].localeCompare(b[1])));
   private espera?: ReturnType<typeof setTimeout>;
   private n = 0;

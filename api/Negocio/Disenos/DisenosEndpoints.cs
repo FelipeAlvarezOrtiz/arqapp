@@ -13,7 +13,7 @@ public static class DisenosEndpoints
         g.MapPost("/proyectos/{id:guid}/disenos", async (Guid id, CrearDiseno.CrearDisenoCommand c, CrearDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp(r => TypedResults.Created($"/api/deploys/{r.DisenoId}", r)))
             .RequireAuthorization(Politicas.Editar)
-            .Produces<CrearDiseno.CrearDisenoResponse>(201).ProducesProblem(400).ProducesProblem(404);
+            .Produces<CrearDiseno.CrearDisenoResponse>(201).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         g.MapGet("/deploys/{id:guid}", async (Guid id, ObtenerDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, ct)).ToHttp())

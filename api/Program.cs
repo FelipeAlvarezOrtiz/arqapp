@@ -58,8 +58,9 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Editor))
+    .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto, Roles.Editor))
     .AddPolicy(Politicas.Administrar, p => p.RequireRole(Roles.Administrador))
+    .AddPolicy(Politicas.Gobernar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto))
     .AddPolicy(Politicas.Mcp, p => p.AddAuthenticationSchemes(TokenMcpHandler.Esquema).RequireAuthenticatedUser());
 
 

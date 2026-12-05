@@ -3,7 +3,8 @@ using ArqApp.Datos;
 
 namespace ArqApp.Negocio.Disenos;
 
-public sealed record ProyectoRef(Guid Id, string Nombre);
+/// Con la baja y la obsolescencia del proyecto, para avisar a quien usa sus piezas.
+public sealed record ProyectoRef(Guid Id, string Nombre, DateTimeOffset? DadoDeBajaEn = null, DateOnly? ObsolescenciaEl = null);
 
 public sealed record DeployDto(Guid Id, Guid ProyectoId, string? Codigo, string Nombre, string? Objetivo, EstadoDeploy Estado, DateOnly Fecha,
     DateTimeOffset? DesplegadoEn, uint Version);

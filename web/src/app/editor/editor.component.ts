@@ -3,7 +3,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { apiProyectosGet } from '../api/fn/api/api-proyectos-get';
 import { ProyectoResumen } from '../api/models';
-import { estaAbierto, etiquetaEstado } from '../core/estados';
+import { avisoProyecto, estaAbierto, etiquetaEstado } from '../core/estados';
 import { MigasService } from '../core/migas.service';
 import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
@@ -96,6 +96,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
           @if (puedeEditar()) { <a class="btn pri" style="display:inline-flex;align-items:center" [routerLink]="['/disenos', d.deploy.id, 'actualizar']">Actualizar</a> }
         </div>
       }
+      @for (a of avisos(); track a) { <div class="ro" role="status">⚠ {{ a }}</div> }
       @if (store.motivoSoloLectura()) { <div class="ro">{{ store.motivoSoloLectura() }}</div> }
       @if (asis()) {
         <div class="asis">
@@ -162,6 +163,11 @@ export class EditorComponent {
     return `${nivel ? nombreVisible(nivel) + ' está vacío' : 'El diseño está vacío'}: arrastra un elemento desde la paleta para empezar.`;
   });
   readonly puedeEditar = computed(() => puedeEditar(this.store.rol()));
+  /// Proyectos dueños de piezas vivas del diseño que están dados de baja o con obsolescencia programada.
+  readonly avisos = computed(() => {
+    const vivos = (this.store.diseno()?.componentes ?? []).filter(c => c.estadoCambio !== 'Baja');
+    return [...new Set(vivos.map(c => avisoProyecto(c.proyectoDueno)).filter(a => a !== null))];
+  });
   readonly conPaquete = computed(() => !estaAbierto(this.store.diseno()?.deploy.estado));
   /// Diálogo de creación abierto: tipo (null = alta rápida Ctrl+K) y dónde soltarlo.
   readonly catalogo = signal(false);

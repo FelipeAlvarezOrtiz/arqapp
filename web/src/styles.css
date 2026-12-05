@@ -21,6 +21,8 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
 .chip.EnRevision { background: var(--modbg); color: var(--mod); }
 .chip.Aprobado, .chip.EnImplementacion { background: var(--newbg); color: var(--new); }
 .chip.Desplegado { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+.chip.baja { background: var(--delbg); color: var(--del); }
+.chip.retiro { background: var(--modbg); color: var(--mod); }
 .note { font-size: 12px; color: var(--muted); }
 .empty { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
 .req::after { content: " *"; color: var(--del); }
