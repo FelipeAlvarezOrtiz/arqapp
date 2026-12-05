@@ -1,4 +1,6 @@
 using ArqApp.Auth;
+using ArqApp.Mcp;
+using Microsoft.AspNetCore.Authentication;
 using ArqApp.Catalogo;
 using ArqApp.Negocio.Comun;
 using ArqApp.Negocio.Disenos;
@@ -33,6 +35,7 @@ builder.Services.AddDbContext<AppDbContext>(o => o
     .UseSnakeCaseNamingConvention());
 
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthentication().AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, TokenMcpHandler>(TokenMcpHandler.Esquema, null);
 builder.Services.AddIdentityCore<Usuario>(o =>
     {
         o.User.RequireUniqueEmail = true;
@@ -54,7 +57,9 @@ builder.Services.ConfigureApplicationCookie(o =>
 });
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Editor))
-    .AddPolicy(Politicas.Administrar, p => p.RequireRole(Roles.Administrador));
+    .AddPolicy(Politicas.Administrar, p => p.RequireRole(Roles.Administrador))
+    .AddPolicy(Politicas.Mcp, p => p.AddAuthenticationSchemes(TokenMcpHandler.Esquema).RequireAuthenticatedUser());
+
 
 var app = builder.Build();
 
@@ -81,12 +86,18 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
-app.Use((ctx, next) =>
+app.Use(async (ctx, next) =>
 {
-    // Firma las operaciones de la request con el usuario autenticado.
-    if (Guid.TryParse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
-        ctx.RequestServices.GetRequiredService<ContextoOperacion>().UsuarioId = id;
-    return next(ctx);
+    // Firma las operaciones de la request con el usuario autenticado; /mcp es solo Bearer y firma como MCP.
+    var op = ctx.RequestServices.GetRequiredService<ContextoOperacion>();
+    var user = ctx.User;
+    if (ctx.Request.Path.StartsWithSegments("/mcp"))
+    {
+        user = (await ctx.AuthenticateAsync(TokenMcpHandler.Esquema)).Principal ?? new ClaimsPrincipal();
+        op.Via = ViaOperacion.MCP;
+    }
+    if (Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) op.UsuarioId = id;
+    await next(ctx);
 });
 app.UseAuthorization();
 
@@ -100,6 +111,7 @@ app.MapEdicion();
 app.MapCatalogoGlobal();
 app.MapCoordinacion();
 app.MapImpacto();
+app.MapTokensMcp();
 
 app.Run();
 

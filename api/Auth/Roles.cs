@@ -14,4 +14,5 @@ public static class Politicas
 {
     public const string Editar = "Editar";
     public const string Administrar = "Administrar";
+    public const string Mcp = "Mcp";
 }

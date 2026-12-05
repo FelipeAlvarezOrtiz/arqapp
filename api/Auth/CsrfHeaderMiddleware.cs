@@ -9,7 +9,8 @@ public sealed class CsrfHeaderMiddleware(RequestDelegate next)
     {
         var m = ctx.Request.Method;
         var modifica = HttpMethods.IsPost(m) || HttpMethods.IsPut(m) || HttpMethods.IsPatch(m) || HttpMethods.IsDelete(m);
-        if (modifica && ctx.Request.Path.StartsWithSegments("/api") && ctx.Request.Headers[Header] != "1")
+        if (modifica && ctx.Request.Path.StartsWithSegments("/api") && ctx.Request.Headers[Header] != "1"
+            && !ctx.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) // un navegador no envía Bearer por sí solo
         {
             ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
             return Task.CompletedTask;
