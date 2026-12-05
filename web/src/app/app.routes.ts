@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth.guard';
+import { InicioComponent } from './inicio/inicio.component';
 import { LoginComponent } from './login/login.component';
 import { PendienteComponent } from './paginas/pendiente.component';
 import { ShellComponent } from './shell/shell.component';
@@ -11,7 +12,7 @@ export const routes: Routes = [
     component: ShellComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', pathMatch: 'full', component: PendienteComponent, data: { titulo: 'Inicio' } },
+      { path: '', pathMatch: 'full', component: InicioComponent },
       { path: 'disenos/:id', component: PendienteComponent, data: { titulo: 'Diseño' } },
       { path: 'catalogo', component: PendienteComponent, data: { titulo: 'Catálogo' } },
       { path: 'perfil', component: PendienteComponent, data: { titulo: 'Perfil' } },
