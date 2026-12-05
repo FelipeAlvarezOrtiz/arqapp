@@ -16,6 +16,13 @@ claude mcp add --transport http sistemax https://localhost:7192/mcp --header "Au
 
 Ajusta el puerto al que muestre `dotnet run`. Para quitarlo: `claude mcp remove sistemax`.
 
+El servidor es MCP estándar (HTTP + Bearer), así que GitHub Copilot también sirve. El diálogo de Perfil → Crear token muestra la configuración ya armada para los tres clientes:
+
+- **GitHub Copilot CLI** (`copilot`): en `~/.copilot/mcp-config.json`, `{"mcpServers": {"arqapp": {"type": "http", "url": "<origen>/mcp", "headers": {"Authorization": "Bearer <token>"}, "tools": ["*"]}}}`. Revísalo con `/mcp` dentro de la sesión.
+- **Copilot en VS Code** (modo agente): en `.vscode/mcp.json`, `{"servers": {"arqapp": {"type": "http", "url": "<origen>/mcp", "headers": {"Authorization": "Bearer <token>"}}}}`. El prompt `cargar-asis` aparece como `/mcp.arqapp.cargar-asis` en el chat.
+
+Con certificado de desarrollo, usa el origen `http://localhost:4200` (el proxy de `npm start` reenvía `/mcp`): los clientes basados en Node pueden rechazar el certificado autofirmado de `https://localhost:7192`.
+
 ## 3. Cargar un as-is
 
 En una sesión de Claude Code abierta en `samples/andina/`:

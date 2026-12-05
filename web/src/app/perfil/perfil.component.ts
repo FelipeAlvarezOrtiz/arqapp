@@ -10,8 +10,15 @@ import { MigasService } from '../core/migas.service';
 import { SesionService, mensajeError } from '../core/sesion.service';
 import { ConfirmarDialog } from '../editor/confirmar.dialog';
 
-/// Comando listo para pegar. El origen es el de esta página (la API sirve la SPA y el MCP en el mismo host).
-export const comandoMcp = (origen: string, token: string) => `claude mcp add --transport http arqapp ${origen}/mcp --header "Authorization: Bearer ${token}"`;
+/// Configuración lista para pegar en cada cliente MCP. El origen es el de esta página (la API sirve la SPA y el MCP en el mismo host).
+export const clientesMcp = (origen: string, token: string) => {
+  const srv = { type: 'http', url: `${origen}/mcp`, headers: { Authorization: `Bearer ${token}` } };
+  return [
+    { cliente: 'Claude Code', donde: 'ejecuta:', texto: `claude mcp add --transport http arqapp ${srv.url} --header "Authorization: Bearer ${token}"` },
+    { cliente: 'GitHub Copilot CLI', donde: 'agrega a ~/.copilot/mcp-config.json:', texto: JSON.stringify({ mcpServers: { arqapp: { ...srv, tools: ['*'] } } }, null, 2) },
+    { cliente: 'Copilot en VS Code', donde: 'agrega a .vscode/mcp.json:', texto: JSON.stringify({ servers: { arqapp: srv } }, null, 2) },
+  ];
+};
 
 /// Perfil: tokens MCP de la persona. El valor del token se muestra una sola vez y no se guarda en ningún lado.
 @Component({
@@ -25,13 +32,14 @@ export const comandoMcp = (origen: string, token: string) => `claude mcp add --t
     th { color: var(--muted); font-weight: 500; font-size: 13px; }
     form { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
     pre { margin: 0; padding: 10px 12px; background: var(--soft); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+    .modal { max-height: 90dvh; } .mb { overflow-y: auto; }
     .vigente { color: var(--new); } .inactivo { color: var(--muted); }
   `,
   template: `
     <h1>Perfil</h1>
     <p class="empty">{{ sesion.usuario()?.nombre }} · {{ sesion.usuario()?.rol }}</p>
     <h2>Tokens MCP</h2>
-    <p class="empty" style="margin-bottom:12px">Un token deja que Claude Code lea y cargue diseños en tu nombre. Las operaciones quedan firmadas con tu usuario y la vía MCP.</p>
+    <p class="empty" style="margin-bottom:12px">Un token deja que Claude Code o GitHub Copilot lean y cargue diseños en tu nombre. Las operaciones quedan firmadas con tu usuario y la vía MCP.</p>
     <form (ngSubmit)="crear()">
       <label class="campo">Nombre del token<input name="nombre" [(ngModel)]="nombre" placeholder="Mi notebook" required /></label>
       <label class="campo">Vigencia (días)<input name="dias" type="number" min="1" max="365" [(ngModel)]="dias" style="width:110px" /></label>
@@ -57,9 +65,11 @@ export const comandoMcp = (origen: string, token: string) => `claude mcp add --t
           <div class="mb">
             <pre class="mono">{{ c.token }}</pre>
             <div><button type="button" class="btn" (click)="copiar(c.token)">{{ copiado() === 'token' ? 'Copiado' : 'Copiar token' }}</button></div>
-            <p class="note">Para conectar Claude Code, ejecuta:</p>
-            <pre class="mono">{{ comando(c.token) }}</pre>
-            <div><button type="button" class="btn" (click)="copiar(comando(c.token), 'comando')">{{ copiado() === 'comando' ? 'Copiado' : 'Copiar comando' }}</button></div>
+            @for (k of clientes(c.token); track k.cliente) {
+              <p class="note">Para conectar {{ k.cliente }}, {{ k.donde }}</p>
+              <pre class="mono">{{ k.texto }}</pre>
+              <div><button type="button" class="btn" (click)="copiar(k.texto, k.cliente)">{{ copiado() === k.cliente ? 'Copiado' : 'Copiar' }}</button></div>
+            }
           </div>
           <div class="mf"><button type="button" class="btn pri" (click)="cerrarToken()">Listo</button></div>
         </div>
@@ -78,7 +88,7 @@ export class PerfilComponent {
   /// Vive solo mientras el diálogo está abierto; al cerrarlo se descarta.
   readonly creado = signal<TokenCreado | null>(null);
   readonly porRevocar = signal<TokenResumen | null>(null);
-  readonly copiado = signal<'token' | 'comando' | ''>('');
+  readonly copiado = signal('');
   readonly ocupado = signal(false);
   readonly error = signal('');
   readonly fecha = fechaCorta;
@@ -87,7 +97,7 @@ export class PerfilComponent {
 
   constructor() { inject(MigasService).migas.set(['Perfil']); void this.cargar(); }
 
-  comando(token: string) { return comandoMcp(location.origin, token); }
+  clientes(token: string) { return clientesMcp(location.origin, token); }
 
   estado(t: TokenResumen) {
     if (t.revocadoEn) return 'Revocado';
@@ -110,7 +120,7 @@ export class PerfilComponent {
 
   cerrarToken() { this.creado.set(null); this.copiado.set(''); }
 
-  async copiar(texto: string, que: 'token' | 'comando' = 'token') {
+  async copiar(texto: string, que = 'token') {
     try { await navigator.clipboard.writeText(texto); this.copiado.set(que); } catch { this.error.set('No se pudo copiar: selecciona el texto y cópialo a mano.'); }
   }
 
