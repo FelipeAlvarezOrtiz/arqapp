@@ -1,0 +1,73 @@
+# Pendientes después del MVP
+
+Estado al 2026-12-05: los cinco planes del MVP están en `main`. Los planes 3 a 5 (MCP, Angular y paquete para la IA) se hicieron sin pruebas automáticas. Cada punto se puede tomar en una sesión limpia: trae el contexto que necesita y dice cuándo está hecho. Se hacen en orden; al cerrar uno, se marca `[x]`.
+
+Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet run --project api --launch-profile https` y `cd web && npm start` (http://localhost:4200). Las cuentas de la demo usan la contraseña `Demo-Andina1`: `ana@andina.demo` y `beto@andina.demo` (Editor), `rita@andina.demo` (Revisor) y `admin@andina.demo`.
+
+---
+
+## 1. [ ] Validar a mano los planes 3 a 5
+
+**Contexto:** son la única verificación de lo implementado sin pruebas.
+**Pasos:** recorrer `docs/demo.md` completo en la app levantada (brillo de disputas, catálogo, "Quién la usa", ciclo de vida, Actualizar con conflicto y paquete). Revisar también las pantallas de los pasos 25 a 27 (coordinación, catálogo e impacto, perfil con tokens MCP y administración), que nunca se recorrieron en el navegador.
+**Hecho cuando:** cada bug encontrado está corregido o anotado aquí como un punto nuevo.
+
+## 2. [ ] Descargar el paquete en un navegador normal
+
+**Contexto:** el navegador automatizado cancela las descargas de blob. Solo se verificó que la app entrega `DEPLOY-0103.zip` (2951 bytes).
+**Pasos:** entrar como Ana, llevar DEPLOY-0103 a Aprobado y hacer clic en "Paquete para la IA". Comprobar que baja `DEPLOY-0103.zip` con `README.md`, `polizas-api/` (tasks y openapi) y `emision-db/` (tasks y ddl). Después, "Reabrir" para dejarlo en Borrador.
+**Código:** `web/src/app/editor/diseno.store.ts` (`descargarPaquete`) y `api/Negocio/Paquete/`.
+**Hecho cuando:** el zip se descarga y se abre bien.
+
+## 3. [ ] Prueba real del paquete con Claude
+
+**Contexto:** es el plan 5, Task 1, Step 5. `docs/trabajo-con-ia.md` tiene la sección "Prueba real del paquete para la IA" en "Pendiente".
+**Pasos:**
+1. Descomprimir el zip de DEPLOY-0103 en una carpeta temporal.
+2. En una sesión limpia de Claude Code, abierta sobre `samples/andina/polizas-api` con el paquete al lado, pedir: *"implementa polizas-api según este paquete"*.
+3. Anotar qué entendió bien y qué le faltó al paquete.
+4. Si algo faltó por culpa del paquete, corregir el generador (`api/Negocio/Paquete/`: `Tareas.cs`, `ContratoOpenApi.cs`, `GenerarPaquete.cs`).
+**Hecho cuando:** la sección de `trabajo-con-ia.md` tiene el resultado real y el generador está corregido, si hizo falta.
+
+## 4. [ ] Prueba de punta a punta de la carga por MCP
+
+**Contexto:** `docs/mcp.md` termina con "Pendiente: la verificación de punta a punta con Claude Code no se ha corrido". La base local tiene un proyecto "Andina Demo" que quizás vino de una prueba así.
+**Pasos:** seguir `docs/mcp.md`: crear el token en Perfil, ejecutar `claude mcp add …` y, en `samples/andina/`, pedir *"usa el prompt cargar-asis para cargar el proyecto Andina Demo"*. Revisar el diseño cargado en el editor.
+**Hecho cuando:** `docs/mcp.md` reemplaza la línea "Pendiente" con lo que la IA resolvió y lo que no.
+
+## 5. [ ] Publicar en GitHub con la cuenta personal
+
+**Contexto:** el repo es solo local y CI (`.github/workflows/ci.yml`) nunca ha corrido. Los commits ya están firmados con el correo personal (configurado en `.git/config`). Nunca usar la cuenta corporativa.
+**Pasos:**
+1. Antes de subir, revisar de nuevo que no haya datos reales: `git grep -i -n "andina"` (solo debe aparecer en los ADR y en `docs/`) y `git grep -n -i "password\|secret" -- ':!*.md'`.
+2. Crear el repo con la cuenta personal, hacer push de `main` y mirar CI.
+3. Si CI falla, corregir.
+**Hecho cuando:** el repo es público y CI está en verde.
+
+## 6. [ ] Presentar a la célula
+
+**Pasos:** ensayar `docs/demo.md` (10 minutos) y preparar la base limpia con `docker compose down -v && docker compose up -d --build`. **Ojo:** ese comando borra la base local, incluido el proyecto "Andina Demo".
+**Hecho cuando:** está presentada y el resultado queda anotado (adopción, piloto o portfolio).
+
+---
+
+## Deuda del MVP (sin orden; tomar según lo que pida la validación)
+
+- [ ] **Pruebas automáticas** para el MCP (`api/Mcp/`, `CargarLote`), el paquete (`api/Negocio/Paquete/`, con los casos del "Review Focus" del plan 5) y la interfaz. Es la deuda principal: dos pruebas estuvieron rotas desde el paso 19 sin que nadie lo notara.
+- [ ] **Brechas de la interfaz** listadas al final de `docs/superpowers/plans/2026-12-04-plan-4-angular.md`:
+  - flechas sin ruteo automático;
+  - caja UML genérica;
+  - fondo de las etiquetas en tema oscuro;
+  - selección tras Ctrl+K;
+  - tooltip nativo de disputa;
+  - Admin sin edición de nombre ni reseteo de contraseña;
+  - bundle inicial al límite del presupuesto.
+- [ ] **Tiempo real** para las disputas (hoy se consultan al abrir un diseño y al seleccionar una pieza).
+- [ ] **Detección de cambios incompatibles** en DTO de otros sistemas (hoy el paquete solo pide que los campos nuevos sean opcionales y nullables).
+- [ ] **Fusión de un `externo`** con la pieza real que representa.
+- [ ] **Licencia del diagrama** si Andina lo adopta: Syncfusion comercial o maxGraph (ADR 0011).
+
+## Limpieza menor
+
+- [ ] Borrar las ramas ya fusionadas: `git branch -d plan-3-mcp plan-4-angular plan-5-paquete-ia`.
+- [ ] Borrar el respaldo `C:\Users\Felipe\AppData\Local\Temp\claude\s\513026526401\scratchpad\arqapp-antes-de-reescribir.bundle`, que tiene el correo corporativo.
