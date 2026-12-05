@@ -28,3 +28,7 @@ En Development, la API siembra al arrancar (si no hay proyectos) datos ficticios
 Cuentas (contraseña `Demo-Andina1`, solo en Development): `admin@andina.demo` (Administrador), `ana@andina.demo` y `beto@andina.demo` (Editor), `rita@andina.demo` (Revisor).
 
 Qué mostrar, desde `/scalar`: las disputas del DEPLOY-0103 (`GET /polizas/{id}` también lo toca Siniestros en 0104), la búsqueda `polizas` en el catálogo global, y los dependientes de `polizas-api` (incluye `siniestros-api`).
+
+## Cargar un as-is con Claude Code
+
+Un token personal conecta Claude Code al servidor MCP (`/mcp`) y la receta `cargar-asis` carga un sistema completo en una sola llamada. Hay repos ficticios en `samples/andina/`. Pasos en [docs/mcp.md](docs/mcp.md).

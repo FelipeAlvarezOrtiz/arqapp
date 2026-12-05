@@ -1,0 +1,18 @@
+{
+  "Routes": [
+    {
+      "UpstreamPathTemplate": "/emision/{todo}",
+      "UpstreamHttpMethod": [ "GET", "POST" ],
+      "DownstreamScheme": "http",
+      "DownstreamPathTemplate": "/{todo}",
+      "DownstreamHostAndPorts": [ { "Host": "polizas-api", "Port": 8080 } ]
+    },
+    {
+      "UpstreamPathTemplate": "/siniestros/{todo}",
+      "UpstreamHttpMethod": [ "GET", "POST" ],
+      "DownstreamScheme": "http",
+      "DownstreamPathTemplate": "/{todo}",
+      "DownstreamHostAndPorts": [ { "Host": "siniestros-api", "Port": 8080 } ]
+    }
+  ]
+}
