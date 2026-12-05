@@ -7,7 +7,8 @@ import {
 } from '@syncfusion/ej2-angular-diagrams';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { LICENCIA } from '../licencia.generated';
-import { Etiquetas, Lado, Posiciones, Puertos, Tramos, separar } from './layout';
+import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Tramos, porCapas, separar } from './layout';
+import { ConfirmarDialog } from './confirmar.dialog';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
@@ -23,7 +24,7 @@ if (LICENCIA) registerLicense(LICENCIA);
 import { TemaService } from '../core/tema.service';
 @Component({
   selector: 'app-diagrama',
-  imports: [DiagramComponent],
+  imports: [DiagramComponent, ConfirmarDialog],
   providers: [ConnectorEditingService],
   // contextmenu: el lienzo no tiene menú propio y el del navegador solo estorba al editar.
   host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)', '(contextmenu)': '$event.preventDefault()' },
@@ -113,8 +114,19 @@ import { TemaService } from '../core/tema.service';
       <span>{{ porcentaje() }}%</span>
       <button type="button" aria-label="Acercar" (click)="zoom(1.2)">+</button>
       <button type="button" (click)="encuadrar()">Encuadrar</button>
-      @if (ordenable() && flechas().length) { <button type="button" (click)="ordenar()" [disabled]="ordenando()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Ordenar</button> }
+      @if (ordenable() && raiz() && nodos().length) {
+        <button type="button" popovertarget="menu-orden" [disabled]="ordenando()">Ordenar <span aria-hidden="true">▾</span></button>
+        <div id="menu-orden" class="menu-orden" popover="auto" #menuOrden>
+          <button type="button" (click)="menuOrden.hidePopover(); ordenar()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Separar encimadas</button>
+          <button type="button" (click)="menuOrden.hidePopover(); porOrdenar.set('columnas')">Por columnas</button>
+          <button type="button" (click)="menuOrden.hidePopover(); porOrdenar.set('cebolla')">Cebolla</button>
+        </div>
+      } @else if (ordenable() && flechas().length) { <button type="button" (click)="ordenar()" [disabled]="ordenando()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Ordenar</button> }
     </div>
+    @if (porOrdenar(); as m) {
+      <app-confirmar titulo="Ordenar por capas" texto="Reacomoda todas las cajas de este nivel; se pierde la posición que les diste a mano." boton="Ordenar"
+        (aceptar)="porOrdenar.set(null); ordenar(m)" (cerrar)="porOrdenar.set(null)" />
+    }
     @if (ordenando()) { <div class="ordenando" role="status" aria-label="Ordenando flechas"><span class="spinner"></span></div> }
   `,
 })
@@ -125,6 +137,8 @@ export class DiagramaComponent {
   readonly editable = input(false);
   /// Arrastrar cajas y tramos de flecha (solo vista). Puede valer true aunque `editable` sea false.
   readonly ordenable = input(false);
+  /// Nivel raíz: solo ahí Ordenar ofrece las capas (columnas y cebolla).
+  readonly raiz = input(false);
   /// Clave de la vista (pan y zoom) en localStorage: una por diseño y nivel.
   readonly claveVista = input.required<string>();
   readonly seleccionado = input<string | null>(null);
@@ -153,6 +167,8 @@ export class DiagramaComponent {
   readonly listo = signal(false);
   readonly porcentaje = signal(100);
   readonly ordenando = signal(false);
+  /// Modo por capas elegido en el menú Ordenar, a la espera de confirmación.
+  readonly porOrdenar = signal<ModoOrden | null>(null);
   /// Aviso de disputa al pasar el mouse (en el panel también se ve, al seleccionar).
   readonly tip = signal<{ texto: string; x: number; y: number } | null>(null);
 
@@ -406,7 +422,8 @@ export class DiagramaComponent {
 
   /// Separa las cajas encimadas (lo mínimo), re-traza todas las flechas esquivando las cajas y centra sus etiquetas; lo guarda todo.
   /// Se llama al enrutador a mano, una vez: dejar LineRouting activo en el diagrama cambiaría cómo se mueven las flechas.
-  async ordenar() {
+  /// Con `modo`, primero reacomoda todo el nivel por capas (sin mirar lo guardado) y sigue igual.
+  async ordenar(modo?: ModoOrden) {
     if (this.ordenando() || !this.ordenable()) return;
     this.ordenando.set(true);
     // El enrutado es síncrono y bloquea: se deja pintar el spinner antes de empezar.
@@ -415,14 +432,15 @@ export class DiagramaComponent {
     try {
       const d = this.d(), lr = new LineRouting(), t: Tramos = {}, et: Etiquetas = {};
       // Posiciones tal como están en el lienzo (puede haber movimientos aún sin guardar).
-      const actual: Posiciones = {};
-      for (const n of d.nodes) if (n.id && n.offsetX != null && n.offsetY != null) actual[deDiagrama(n.id)] = { x: Math.round(n.offsetX - (n.width ?? 0) / 2), y: Math.round(n.offsetY - (n.height ?? 0) / 2) };
+      const actual: Posiciones = modo ? porCapas(this.nodos(), this.flechas(), modo) : {};
+      if (!modo) for (const n of d.nodes) if (n.id && n.offsetX != null && n.offsetY != null) actual[deDiagrama(n.id)] = { x: Math.round(n.offsetX - (n.width ?? 0) / 2), y: Math.round(n.offsetY - (n.height ?? 0) / 2) };
       const movidas = separar(this.nodos(), actual);
-      for (const [id, q] of Object.entries(movidas)) {
+      const aplicar = { ...(modo ? actual : {}), ...movidas };
+      for (const [id, q] of Object.entries(aplicar)) {
         const n = d.getObject(aDiagrama(id)) as NodeModel | undefined;
         if (n) { n.offsetX = q.x + (n.width ?? 0) / 2; n.offsetY = q.y + (n.height ?? 0) / 2; }
       }
-      if (Object.keys(movidas).length) d.dataBind();
+      if (Object.keys(aplicar).length) d.dataBind();
       // Se guarda todo lo que difiere de lo guardado (incluye un arrastre recién hecho, cuyo guardado diferido se cancela).
       clearTimeout(this.moverT);
       this.pendientesMover = {};

@@ -53,3 +53,11 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
 .spinner { width: 36px; height: 36px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spinner-gira .8s linear infinite; }
 @keyframes spinner-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+/* Menú Ordenar del diagrama (popover junto a su botón; sin anchor positioning queda centrado, como el navegador lo deja). */
+.menu-orden { padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; }
+.menu-orden button { display: block; width: 100%; min-height: 36px; padding: 0 12px; border: 0; border-radius: 6px; background: none; font-size: 14px; text-align: start; }
+.menu-orden button:hover { background: var(--soft); }
+@supports (position-area: block-start) {
+  .menu-orden { inset: auto; margin: 0 0 4px; position-area: block-start span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+}

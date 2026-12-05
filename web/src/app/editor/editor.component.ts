@@ -107,7 +107,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       <div class="app">
         @if (store.editable()) { <app-paleta (elegir)="abrirCrear($event)" /> }
         <div class="mid">
-          <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [posiciones]="layout().posiciones"
+          <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [raiz]="store.nivel() === null" [posiciones]="layout().posiciones"
             [editable]="store.editable()" [ordenable]="store.ordenable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()" [etiquetas]="store.etiquetasGuardadas()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" (tramosMovidos)="store.guardarTramos(store.nivel(), $event)" (etiquetasMovidas)="store.guardarEtiquetas(store.nivel(), $event)"
             (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
