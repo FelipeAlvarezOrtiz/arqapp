@@ -6,8 +6,10 @@ export interface Punto { x: number; y: number }
 export type Posiciones = Record<string, Punto>;
 /// Lado de la caja donde se fija un extremo de flecha: arriba, abajo, izquierda o el puerto de la derecha.
 export type Lado = 't' | 'b' | 'l' | 'p';
-/// Por id de flecha del nivel: lado del origen (o) y del destino (d). Sin entrada, Syncfusion elige.
+/// Por id de flecha del nivel: lado del origen (o) y del destino (d). Sin entrada, sale por 'p' y entra por 'l'.
 export type Puertos = Record<string, { o?: Lado; d?: Lado }>;
+/// Por id de flecha: tramos ortogonales que la persona movió a mano, tal como los da Syncfusion. Sin entrada, ruta automática.
+export type Tramos = Record<string, { direction: 'Top' | 'Bottom' | 'Left' | 'Right'; length: number | null }[]>;
 
 const MARGEN = 60, SEP_X = 80, SEP_Y = 80;
 

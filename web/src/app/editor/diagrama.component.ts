@@ -2,12 +2,12 @@
 import { Component, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
-  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IEndChangeEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, LineRoutingService,
+  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IEndChangeEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, ConnectorEditingService, ISegmentChangeEventArgs, OrthogonalSegmentModel,
   NodeConstraints, NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
 } from '@syncfusion/ej2-angular-diagrams';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { LICENCIA } from '../licencia.generated';
-import { Lado, Posiciones, Puertos } from './layout';
+import { Lado, Posiciones, Puertos, Tramos } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
@@ -19,13 +19,11 @@ interface Vista { x: number; y: number; z: number }
 const LADOS: { lado: Lado; x: number; y: number }[] = [{ lado: 't', x: 0.5, y: 0 }, { lado: 'b', x: 0.5, y: 1 }, { lado: 'l', x: 0, y: 0.5 }];
 // Aquí y no en main.ts: así Syncfusion queda fuera del bundle inicial y solo baja con el editor.
 if (LICENCIA) registerLicense(LICENCIA);
-// shortcut: el ruteo que esquiva cajas tarda ~1,4 s con 80 nodos (ADR 0013); sobre este tope se apaga. Subirlo si Syncfusion mejora.
-const MAX_RUTEO = 40;
 
 @Component({
   selector: 'app-diagrama',
   imports: [DiagramComponent],
-  providers: [LineRoutingService],
+  providers: [ConnectorEditingService],
   // contextmenu: el lienzo no tiene menú propio y el del navegador solo estorba al editar.
   host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)', '(contextmenu)': '$event.preventDefault()' },
   styles: `
@@ -76,7 +74,7 @@ const MAX_RUTEO = 40;
       [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: editable() ? seleccionConExtremos : seleccionSinTiradores }"
       [getConnectorDefaults]="conectorEnDibujo" (sourcePointChange)="alMoverExtremo($event, 'o')" (targetPointChange)="alMoverExtremo($event, 'd')"
       (created)="listo.set(true)" (selectionChange)="alSeleccionar($event)" (doubleClick)="alDobleClic($event)"
-      (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()"
+      (positionChange)="alMover($event)" (segmentChange)="alMoverTramo($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()"
       (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)">
       <ng-template #nodeTemplate let-data>
         @let n = data.addInfo;
@@ -127,10 +125,13 @@ export class DiagramaComponent {
   readonly mensajeVacio = input('');
   /// Lado elegido para cada extremo de flecha en este nivel (vista.layout.puertos).
   readonly puertos = input<Puertos>({});
+  /// Tramos movidos a mano por flecha (vista.layout.tramos). No dispara reconstrucción: se leen al construir.
+  readonly tramos = input<Tramos>({});
 
   readonly seleccionar = output<{ tipo: 'nodo' | 'flecha'; id: string } | null>();
   readonly entrar = output<string>();
   readonly movido = output<Posiciones>();
+  readonly tramosMovidos = output<Tramos>();
   readonly conectar = output<Conexion>();
   /// El extremo de una flecha se dejó en otro lado de la misma caja.
   readonly moverExtremo = output<{ flecha: string; extremo: 'o' | 'd'; lado: Lado }>();
@@ -147,7 +148,8 @@ export class DiagramaComponent {
   readonly restricciones = DiagramConstraints.Default & ~DiagramConstraints.UndoRedo;
   readonly herramientas = DiagramTools.SingleSelect | DiagramTools.ZoomPan;
   readonly sinGrilla = SnapConstraints.None;
-  readonly seleccionConExtremos = SelectorConstraints.All & ~(SelectorConstraints.ResizeAll | SelectorConstraints.Rotate);
+  // ResizeAll se deja: Syncfusion lo exige para arrastrar extremos y tramos de flecha. Las cajas esconden sus tiradores con HideThumbs.
+  readonly seleccionConExtremos = SelectorConstraints.All & ~SelectorConstraints.Rotate;
   readonly seleccionSinTiradores = this.seleccionConExtremos & ~(SelectorConstraints.ConnectorSourceThumb | SelectorConstraints.ConnectorTargetThumb);
 
   private construyendo = false;
@@ -177,8 +179,6 @@ export class DiagramaComponent {
     this.construyendo = true;
     this.tip.set(null);
     try {
-      // Ruteo antes de agregar: así cada flecha nace esquivando las cajas.
-      d.constraints = nodos.length <= MAX_RUTEO ? this.restricciones | DiagramConstraints.LineRouting : this.restricciones;
       d.clearSelection();
       d.clear();
       for (const n of nodos) d.add(this.nodo(n, pos[n.id] ?? { x: 0, y: 0 }, editable, c));
@@ -215,7 +215,7 @@ export class DiagramaComponent {
       id: aDiagrama(n.id), width: n.ancho, height: n.alto, offsetX: p.x + n.ancho / 2, offsetY: p.y + n.alto / 2,
       shape: { type: 'HTML' }, addInfo: n as unknown as object, ports,
       style: { fill: 'transparent', strokeWidth: 0 },
-      constraints: NodeConstraints.Select | NodeConstraints.PointerEvents | NodeConstraints.InConnect | NodeConstraints.OutConnect | (editable ? NodeConstraints.Drag : 0),
+      constraints: NodeConstraints.Select | NodeConstraints.PointerEvents | NodeConstraints.InConnect | NodeConstraints.OutConnect | NodeConstraints.HideThumbs | (editable ? NodeConstraints.Drag : 0),
     };
   }
 
@@ -223,9 +223,11 @@ export class DiagramaComponent {
     const lados = this.puertos()[f.id] ?? {};
     const color = f.estado === 'nuevo' ? c['new'] : f.estado === 'baja' ? c['del'] : c['ink'];
     return {
-      id: f.id, sourceID: aDiagrama(f.origen), sourcePortID: lados.o ? `${lados.o}_${f.origen}` : f.puertoOrigen ? 'e_' + f.puertoOrigen : undefined,
-      targetID: aDiagrama(f.destino), targetPortID: lados.d ? `${lados.d}_${f.destino}` : undefined,
-      type: 'Orthogonal', cornerRadius: 6,
+      // Siempre a un puerto fijo (por defecto sale por la derecha y entra por la izquierda): sin puerto, Syncfusion
+      // elige el lado más cercano y lo recalcula en cada movimiento. El lado solo cambia si el usuario arrastra el extremo.
+      id: f.id, sourceID: aDiagrama(f.origen), sourcePortID: lados.o ? `${lados.o}_${f.origen}` : f.puertoOrigen ? 'e_' + f.puertoOrigen : 'p_' + f.origen,
+      targetID: aDiagrama(f.destino), targetPortID: `${lados.d ?? 'l'}_${f.destino}`,
+      type: 'Orthogonal', cornerRadius: 6, segments: this.tramos()[f.id]?.map(t => ({ type: 'Orthogonal', ...t }) as OrthogonalSegmentModel),
       style: { strokeColor: color, strokeWidth: 1.6, strokeDashArray: f.asincrona ? '6 5' : '' },
       targetDecorator: { shape: 'Arrow', width: 9, height: 9, style: { fill: color, strokeColor: color } },
       annotations: [{
@@ -233,8 +235,8 @@ export class DiagramaComponent {
         content: ` ${f.etiqueta} `, constraints: AnnotationConstraints.ReadOnly,
         style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['etiqueta'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
       }],
-      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents | ConnectorConstraints.InheritLineRouting
-        | (editable ? ConnectorConstraints.DragSourceEnd | ConnectorConstraints.DragTargetEnd : 0),
+      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents
+        | (editable ? ConnectorConstraints.DragSourceEnd | ConnectorConstraints.DragTargetEnd | ConnectorConstraints.DragSegmentThumb : 0),
     };
   }
 
@@ -279,8 +281,9 @@ export class DiagramaComponent {
   }
 
   alMover(e: IDraggingEventArgs) {
+    const d = this.d();
     if (e.state !== 'Completed') return;
-    for (const n of this.d().nodes) {
+    for (const n of d.nodes) {
       if (!n.id || n.offsetX == null || n.offsetY == null) continue;
       const x = Math.round(n.offsetX - (n.width ?? 0) / 2), y = Math.round(n.offsetY - (n.height ?? 0) / 2);
       const id = deDiagrama(n.id), antes = this.posiciones()[id];
@@ -291,7 +294,19 @@ export class DiagramaComponent {
       const p = this.pendientesMover;
       this.pendientesMover = {};
       if (Object.keys(p).length) this.movido.emit(p);
+      // Al mover una caja Syncfusion ajusta los tramos de sus flechas a mano: se guardan como quedaron.
+      const t: Tramos = {};
+      for (const id of Object.keys(this.tramos())) { const c = this.d().getObject(id) as ConnectorModel | undefined; if (c) t[id] = this.tramosDe(c); }
+      if (Object.keys(t).length) this.tramosMovidos.emit(t);
     }, 500);
+  }
+
+  alMoverTramo(e: ISegmentChangeEventArgs) {
+    if (e.state === 'Completed' && e.source.id) this.tramosMovidos.emit({ [e.source.id]: this.tramosDe(e.source) });
+  }
+
+  private tramosDe(c: ConnectorModel) {
+    return ((c.segments ?? []) as OrthogonalSegmentModel[]).map(s => ({ direction: s.direction!, length: s.length ?? null }));
   }
 
   /// Un conector dibujado desde un puerto se traduce en "conectar" y se quita: lo dibuja de nuevo la recarga.

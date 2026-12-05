@@ -20,6 +20,7 @@ Decisión: **se usa Syncfusion.** No hace falta maxGraph.
 
 - **Line routing apagado por defecto** (no incluir `DiagramConstraints.LineRouting` ni `LineRoutingService` en el editor, o activarlo solo en niveles pequeños y como opción). Las flechas se dibujan ortogonales sin esquivar cajas y la persona ajusta segmentos a mano.
   - *Actualización 2026-12-04:* se activa en niveles de hasta 40 cajas (`MAX_RUTEO`); 40 cajas y 75 flechas se reconstruyen en ~300 ms. Los conectores necesitan `ConnectorConstraints.InheritLineRouting`.
+  - *Actualización 2026-12-05:* se apaga del todo. Recalculaba en cada movimiento al arrastrar una caja y el lag se notaba; se prioriza la fluidez y la persona arregla a mano si una caja tapa una flecha. Además, cada extremo de flecha queda fijo en un puerto (derecha → izquierda por defecto) y solo cambia si se arrastra.
 - **La plantilla no se re-renderiza** si se muta `addInfo` de un nodo existente (al agregar un endpoint, el puerto aparece pero la fila no). Para cambiar el contenido de un nodo, hay que borrarlo y volver a agregarlo (`remove` + `add`), o reconstruir el nivel. El traductor ya reconstruye el nivel entero, así que es natural.
 - Sin `registerLicense`, se muestra el aviso de prueba (aceptado en CI y en desarrollo; ADR 0011).
 - Con muchos conectores, `fitToPage()` deja las cajas pequeñas: el editor debe guardar y restaurar su propia vista por nivel.

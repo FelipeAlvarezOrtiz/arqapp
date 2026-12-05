@@ -25,11 +25,11 @@ import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
-import { Lado, Posiciones, Puertos, Punto } from './layout';
+import { Lado, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
-export type Layout = { nodos?: Posiciones; puertos?: Puertos; [k: string]: unknown };
+export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; [k: string]: unknown };
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
 export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };
@@ -76,6 +76,7 @@ export class DisenoStore {
   });
   readonly posicionesGuardadas = computed<Posiciones>(() => this.layouts()[clave(this.nivel())]?.nodos ?? {});
   readonly puertosGuardados = computed<Puertos>(() => this.layouts()[clave(this.nivel())]?.puertos ?? {});
+  readonly tramosGuardados = computed<Tramos>(() => this.layouts()[clave(this.nivel())]?.tramos ?? {});
 
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   readonly editable = computed(() => puedeEditar(this.rol()) && estaAbierto(this.diseno()?.deploy.estado));
@@ -160,7 +161,16 @@ export class DisenoStore {
 
   /// Guarda el lado de la caja donde queda un extremo de flecha (`vista.layout.puertos`).
   guardarPuerto(nivel: string | null, flecha: string, extremo: 'o' | 'd', lado: Lado) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, puertos: { ...(previo.puertos ?? {}), [flecha]: { ...previo.puertos?.[flecha], [extremo]: lado } } }));
+    // Con otro lado, los tramos guardados ya no calzan: la flecha vuelve a la ruta automática.
+    return this.guardarLayout(nivel, previo => {
+      const { [flecha]: _, ...tramos } = previo.tramos ?? {};
+      return { ...previo, tramos, puertos: { ...(previo.puertos ?? {}), [flecha]: { ...previo.puertos?.[flecha], [extremo]: lado } } };
+    });
+  }
+
+  /// Guarda los tramos movidos a mano de una o más flechas (`vista.layout.tramos`).
+  guardarTramos(nivel: string | null, tramos: Tramos) {
+    return this.guardarLayout(nivel, previo => ({ ...previo, tramos: { ...(previo.tramos ?? {}), ...tramos } }));
   }
 
   private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {
@@ -169,9 +179,13 @@ export class DisenoStore {
     const k = clave(nivel);
     const layout = cambio(this.layouts()[k] ?? {});
     this.layouts.update(l => ({ ...l, [k]: layout }));
-    try { await this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }); }
+    // En cola: dos PUT a la misma vista al mismo tiempo chocan (409). Cada uno lleva el layout completo, así que el último manda.
+    const envio = this.colaLayout.then(() => this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }));
+    this.colaLayout = envio.catch(() => undefined);
+    try { await envio; }
     catch (e) { this.avisar(mensajeError(e)); }
   }
+  private colaLayout: Promise<unknown> = Promise.resolve();
 
   // ---------- edición (Task 6): cada mutación llama a la API y recarga el diseño ----------
 

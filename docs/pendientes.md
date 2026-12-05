@@ -57,6 +57,7 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
 - [ ] **Brechas de la interfaz** listadas al final de `docs/superpowers/plans/2026-12-04-plan-4-angular.md`. Cerradas el 2026-12-04 y vistas en el navegador: ruteo de flechas (niveles de hasta 40 cajas), caja UML con cabecera «tipo», fondo de etiquetas en oscuro, Ctrl+K (y soltar desde la paleta) con la vista desplazada, tooltip de disputa y bundle inicial (333,9 kB). Queda:
   - Admin sin edición de nombre ni reseteo de contraseña (falta también en la API).
 - [ ] **Tiempo real** para las disputas (hoy se consultan al abrir un diseño y al seleccionar una pieza).
+- [ ] **Fase 2 · colaboración entre equipos** (PROYECTO.md §12): SignalR para cambios y presencia en vivo y control por versión para los choques. Sin RabbitMQ para esto (decidido el 2026-12-05).
 - [ ] **Detección de cambios incompatibles** en DTO de otros sistemas (hoy el paquete solo pide que los campos nuevos sean opcionales y nullables).
 - [ ] **Fusión de un `externo`** con la pieza real que representa.
 - [ ] **Licencia del diagrama** si Andina lo adopta: Syncfusion comercial o maxGraph (ADR 0011).
