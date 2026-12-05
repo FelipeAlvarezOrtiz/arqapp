@@ -61,6 +61,13 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Politicas.Mcp, p => p.AddAuthenticationSchemes(TokenMcpHandler.Esquema).RequireAuthenticatedUser());
 
 
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddMcpServer()
+    .WithHttpTransport(o => o.Stateless = true)
+    .WithTools<HerramientasLectura>()
+    .WithTools<HerramientasEscritura>()
+    .WithPrompts<PromptsArq>();
+
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
@@ -112,6 +119,7 @@ app.MapCatalogoGlobal();
 app.MapCoordinacion();
 app.MapImpacto();
 app.MapTokensMcp();
+app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
 
 app.Run();
 
