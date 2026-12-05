@@ -14,3 +14,12 @@ jobs:
           global-json-file: global.json
       - run: dotnet build arqapp.slnx -c Release
       - run: dotnet test arqapp.slnx -c Release --no-build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Contrato OpenAPI sin cambios
+        run: |
+          cd web && npm ci && npm run api
+          git diff --exit-code web/openapi web/src/app/api
+      - run: cd web && npm run build
+      - run: docker build .

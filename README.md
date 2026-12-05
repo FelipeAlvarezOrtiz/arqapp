@@ -21,6 +21,14 @@ dotnet run --project api      # API; en desarrollo, la referencia de la API est�
 dotnet test arqapp.slnx       # pruebas (las de integración usan Docker)
 ```
 
+## Levantar todo (imagen única)
+
+```bash
+docker compose up --build     # PostgreSQL + app en http://localhost:8080
+```
+
+La app corre en Development a propósito (migra y siembra la demo; solo uso local). Con la licencia de Syncfusion: `SYNCFUSION_LICENSE=<clave> docker compose up --build` (entra como build secret, no queda en la imagen); sin ella la interfaz muestra el aviso de prueba. Cuentas de la demo abajo.
+
 ## Demo
 
 En Development, la API siembra al arrancar (si no hay proyectos) datos ficticios de "Aseguradora Andina": proyectos Emisión y Siniestros, DEPLOY-0101 y 0102 desplegados, 0103 y 0104 abiertos. Se desactiva con `Semilla:Activa=false`. Si la semilla falla a medias, no se reintenta en el siguiente arranque (ya hay proyectos): se recupera con `docker compose down -v` (borra la base local) y `docker compose up -d`.

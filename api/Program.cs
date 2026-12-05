@@ -95,6 +95,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();

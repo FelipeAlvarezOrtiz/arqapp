@@ -9,6 +9,28 @@ services:
       - "${POSTGRES_PORT:-5433}:5432" # 5433: no choca con un PostgreSQL instalado en el equipo
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U arqapp -d arqapp"]
+      interval: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      secrets: [syncfusion] # opcional: sin SYNCFUSION_LICENSE queda el aviso de prueba
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Development a propósito: migra y siembra la demo al arrancar (solo uso local).
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Arqapp: Host=postgres;Database=arqapp;Username=arqapp;Password=${POSTGRES_PASSWORD:-arqapp_local}
+    ports:
+      - "8080:8080"
+
+secrets:
+  syncfusion:
+    environment: SYNCFUSION_LICENSE
 
 volumes:
   pgdata:

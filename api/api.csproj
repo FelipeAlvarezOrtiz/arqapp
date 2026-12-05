@@ -28,10 +28,10 @@
     <Content Include="../catalog/tipos.json" Link="catalog/tipos.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Solo en `dotnet publish`: compila Angular y lo copia a wwwroot. build y test no dependen de Node. -->
+  <!-- Solo en `dotnet publish`: compila Angular y lo copia a wwwroot (SkipWeb=true: el Dockerfile ya lo compiló). build y test no dependen de Node. -->
   <Target Name="PublishWeb" BeforeTargets="ComputeFilesToPublish">
-    <Exec Command="npm ci" WorkingDirectory="../web" />
-    <Exec Command="npm run build" WorkingDirectory="../web" />
+    <Exec Condition="'$(SkipWeb)' != 'true'" Command="npm ci" WorkingDirectory="../web" />
+    <Exec Condition="'$(SkipWeb)' != 'true'" Command="npm run build" WorkingDirectory="../web" />
     <ItemGroup>
       <WebDist Include="../web/dist/web/browser/**" />
       <ResolvedFileToPublish Include="@(WebDist)" RelativePath="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
