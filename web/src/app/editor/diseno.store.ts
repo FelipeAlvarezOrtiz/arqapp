@@ -25,12 +25,12 @@ import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
-import { Etiquetas, Lado, Posiciones, Puertos, Punto, Tramos } from './layout';
+import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 const SIN_PUERTOS: Puertos = {};
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
-export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; etiquetas?: Etiquetas; [k: string]: unknown };
+export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; etiquetas?: Etiquetas; orden?: ModoOrden; [k: string]: unknown };
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
 export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };

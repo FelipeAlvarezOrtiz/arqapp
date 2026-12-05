@@ -17,7 +17,87 @@ export type Etiquetas = Record<string, { offset: number; x: number; y: number }>
 
 const MARGEN = 60, SEP_X = 80, SEP_Y = 80;
 
-export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado: Posiciones): { posiciones: Posiciones; nuevas: string[] } {
+/// Orden por capas del nivel raíz: columnas de izquierda a derecha, o anillos desde el centro (cebolla).
+export type ModoOrden = 'columnas' | 'cebolla';
+/// Capas del nivel raíz, de izquierda a derecha (o del centro hacia afuera). Dentro de una capa, primero el orden de esta lista.
+const CAPAS = [['web'], ['gateway', 'externo'], ['api'], ['broker', 'job', 'mailing'], ['cache'], ['db']];
+const POR_COLUMNA = 6, SEP_CAPA = 160;
+
+/// Cajas agrupadas por capa (sin capas vacías; tipos desconocidos al final), cada capa ya ordenada:
+/// tipo dentro del grupo, luego cercanía a sus vecinos en las capas ya ubicadas (cruza menos flechas), luego nombre.
+function capasDe(nodos: NodoVista[], flechas: FlechaVista[]): NodoVista[][] {
+  const grupo = (t: string) => { const i = CAPAS.findIndex(g => g.includes(t)); return i < 0 ? CAPAS.length : i; };
+  const sub = (t: string) => Math.max(0, CAPAS[grupo(t)]?.indexOf(t) ?? 0);
+  const vecinos = new Map<string, string[]>();
+  const unir = (a: string, b: string) => (vecinos.get(a) ?? vecinos.set(a, []).get(a)!).push(b);
+  for (const f of flechas) { unir(f.origen, f.destino); unir(f.destino, f.origen); }
+
+  const grupos: NodoVista[][] = Array.from({ length: CAPAS.length + 1 }, () => []);
+  for (const n of nodos) grupos[grupo(n.tipo)].push(n);
+  const rango = new Map<string, number>(); // posición relativa (0..1) dentro de su capa, de las ya ubicadas
+  const capas: NodoVista[][] = [];
+  for (const g of grupos.filter(g => g.length)) {
+    const bari = new Map(g.map(n => {
+      const rs = (vecinos.get(n.id) ?? []).filter(v => rango.has(v)).map(v => rango.get(v)!);
+      return [n.id, rs.length ? rs.reduce((a, b) => a + b, 0) / rs.length : Infinity] as const;
+    }));
+    // Infinity − Infinity da NaN (falso): sin vecinos en ambos, desempata el nombre.
+    g.sort((a, b) => sub(a.tipo) - sub(b.tipo) || bari.get(a.id)! - bari.get(b.id)! || a.nombre.localeCompare(b.nombre, 'es'));
+    g.forEach((n, i) => rango.set(n.id, (i + 0.5) / g.length));
+    capas.push(g);
+  }
+  return capas;
+}
+
+/// Posiciones de todas las cajas del nivel por capas, sin mirar lo guardado.
+export function porCapas(nodos: NodoVista[], flechas: FlechaVista[], modo: ModoOrden): Posiciones {
+  const out: Posiciones = {};
+  const capas = capasDe(nodos, flechas);
+  if (!capas.length) return out;
+
+  if (modo === 'columnas') {
+    // Cada capa se parte en subcolumnas de POR_COLUMNA; cada subcolumna se centra en vertical respecto de la más alta.
+    const cols: { x: number; cajas: NodoVista[] }[] = [];
+    let x = MARGEN;
+    capas.forEach((capa, k) => {
+      if (k) x += SEP_CAPA;
+      for (let i = 0; i < capa.length; i += POR_COLUMNA) {
+        if (i) x += SEP_X;
+        const cajas = capa.slice(i, i + POR_COLUMNA);
+        cols.push({ x, cajas });
+        x += Math.max(...cajas.map(n => n.ancho));
+      }
+    });
+    const alto = (c: NodoVista[]) => c.reduce((s, n) => s + n.alto, 0) + SEP_Y * (c.length - 1);
+    const max = Math.max(...cols.map(c => alto(c.cajas)));
+    for (const c of cols) {
+      let y = MARGEN + (max - alto(c.cajas)) / 2;
+      for (const n of c.cajas) { out[n.id] = { x: c.x, y: Math.round(y) }; y += n.alto + SEP_Y; }
+    }
+    return out;
+  }
+
+  // Cebolla: la primera capa al centro (sola o en su propio anillo) y un anillo por capa hacia afuera.
+  // El radio crece lo justo para que las cajas del anillo no se toquen ni pisen el anillo anterior.
+  const centros: { n: NodoVista; x: number; y: number }[] = [];
+  let r = 0, dPrev = 0;
+  capas.forEach((capa, k) => {
+    const d = Math.max(...capa.map(n => Math.hypot(n.ancho, n.alto)));
+    const minimo = k ? r + dPrev / 2 + d / 2 + SEP_CAPA / 2 : 0;
+    r = k === 0 && capa.length === 1 ? 0 : Math.max(minimo, (capa.length * (d + SEP_X)) / (2 * Math.PI));
+    capa.forEach((n, i) => {
+      const a = (2 * Math.PI * i) / capa.length - Math.PI / 2;
+      centros.push({ n, x: r * Math.cos(a), y: r * Math.sin(a) });
+    });
+    dPrev = d;
+  });
+  const minX = Math.min(...centros.map(c => c.x - c.n.ancho / 2)), minY = Math.min(...centros.map(c => c.y - c.n.alto / 2));
+  for (const c of centros) out[c.n.id] = { x: Math.round(c.x - c.n.ancho / 2 - minX + MARGEN), y: Math.round(c.y - c.n.alto / 2 - minY + MARGEN) };
+  return out;
+}
+
+/// Con `modo` y ningún nodo ubicado (carga inicial por MCP), ordena todo por capas; si no, los nuevos van debajo por profundidad.
+export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado: Posiciones, modo?: ModoOrden): { posiciones: Posiciones; nuevas: string[] } {
   const out: Posiciones = {};
   const sin: NodoVista[] = [];
   for (const n of nodos) {
@@ -26,6 +106,7 @@ export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado:
     else sin.push(n);
   }
   if (!sin.length) return { posiciones: out, nuevas: [] };
+  if (modo && sin.length === nodos.length) return { posiciones: porCapas(nodos, flechas, modo), nuevas: nodos.map(n => n.id) };
 
   // Profundidad = camino más largo desde un nodo que solo origina relaciones (con tope contra ciclos).
   const ids = new Set(nodos.map(n => n.id));

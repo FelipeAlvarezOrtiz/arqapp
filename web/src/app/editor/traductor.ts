@@ -34,6 +34,7 @@ export const ICONOS: Record<string, string | undefined> = {
   broker: 'M2 4h12v3H2zM2 9h12v3H2zM4 5.5h1M4 10.5h1',
   job: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5v3l2 2',
   mailing: 'M2 4h12v8H2zM2 4l6 5 6-5',
+  cache: 'M3 4h10v3H3zM3 9h10v3H3zM5 5.5h1M5 10.5h1M10 5.5l1 1M10 10.5l1 1',
   db: 'M3 4c0-2.7 10-2.7 10 0v8c0 2.7-10 2.7-10 0zM3 4c0 2.7 10 2.7 10 0M3 8c0 2.7 10 2.7 10 0',
   externo: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c-3 3-3 9 0 12M8 2c3 3 3 9 0 12',
 };

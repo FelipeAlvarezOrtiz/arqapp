@@ -156,7 +156,8 @@ export class EditorComponent {
   readonly asis = signal(!!(history.state as { asis?: boolean } | null)?.asis);
   readonly nivelTexto = computed(() => NIVELES[Math.min(this.store.ruta().length, 2)]);
   readonly claveVista = computed(() => `arq-vista-${this.id()}-${this.store.nivel() ?? 'raiz'}`);
-  readonly layout = computed(() => posiciones(this.store.vista().nodos, this.store.vista().flechas, this.store.posicionesGuardadas()));
+  readonly layout = computed(() => posiciones(this.store.vista().nodos, this.store.vista().flechas, this.store.posicionesGuardadas(),
+    this.store.nivel() === null ? this.store.layouts()['raiz']?.orden : undefined));
   readonly vacio = computed(() => {
     const nivel = this.store.ruta().at(-1);
     if (!this.store.editable()) return 'Este diseño no tiene contenido en este nivel.';
