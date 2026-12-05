@@ -8,6 +8,7 @@ using ArqApp.Negocio.CatalogoGlobal;
 using ArqApp.Negocio.Coordinacion;
 using ArqApp.Negocio.Edicion;
 using ArqApp.Negocio.Impacto;
+using ArqApp.Negocio.Paquete;
 using ArqApp.Negocio.Proyectos;
 using System.Security.Claims;
 using ArqApp.Datos;
@@ -124,6 +125,7 @@ app.MapEdicion();
 app.MapCatalogoGlobal();
 app.MapCoordinacion();
 app.MapImpacto();
+app.MapPaquete();
 app.MapTokensMcp();
 app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
 // La SPA: cualquier ruta que no sea /api ni /mcp devuelve index.html (un /api inexistente sigue dando 404).

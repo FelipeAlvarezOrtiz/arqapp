@@ -16,7 +16,7 @@ public sealed record ResultadoCarga(int Creados, int Actualizados, int SinCambio
 public sealed class CargarLote
 {
     private const int Maximo = 2000;
-    private static readonly string[] Prohibidas = ["password", "pwd", "secret", "token", "connectionstring"];
+    internal static readonly string[] Prohibidas = ["password", "pwd", "secret", "token", "connectionstring"];
 
     public sealed class Handler(AppDbContext db, CatalogoTipos cat, Vigencia vigencia, AgregarDesdeCatalogo.Handler agregar, BuscarDuplicados.Handler duplicados, TimeProvider reloj)
     {

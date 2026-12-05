@@ -29,6 +29,8 @@ public sealed class CatalogoTipos
 
     public bool Existe(string tipo) => _a.Tipos.ContainsKey(tipo);
 
+    public string Etiqueta(string tipo) => _a.Tipos.TryGetValue(tipo, out var t) ? t.Etiqueta : tipo;
+
     public bool EsContenedor(string tipo) => _a.Tipos.TryGetValue(tipo, out var t) && t.Hijos.Length > 0;
 
     /// null = lienzo de arquitectura.
