@@ -15,6 +15,7 @@ import { apiDeploysIdDeshacerPost } from '../api/fn/api/api-deploys-id-deshacer-
 import { apiDeploysIdRehacerPost } from '../api/fn/api/api-deploys-id-rehacer-post';
 import { apiUsuariosPersonasGet } from '../api/fn/api/api-usuarios-personas-get';
 import { apiDeploysIdEstadoPost } from '../api/fn/api/api-deploys-id-estado-post';
+import { apiDeploysIdPaqueteGet } from '../api/fn/api/api-deploys-id-paquete-get';
 import {
   BloqueoAprobacion, ComponenteDto, CrearComponenteCommand, DisenoDetalle, EstadoDeploy, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
   PiezaCatalogo, RelacionDto, ResultadoDeshacer,
@@ -186,6 +187,20 @@ export class DisenoStore {
       this.avisar(m);
       return undefined;
     }
+  }
+
+  /// Descarga el zip para la IA (solo desde Aprobado): el cliente lo pide como blob y un <a download> temporal lo guarda.
+  async descargarPaquete() {
+    const d = this.diseno();
+    if (!d) return;
+    try {
+      const zip = new Blob([await this.api.invoke(apiDeploysIdPaqueteGet, { id: d.deploy.id })], { type: 'application/zip' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(zip);
+      a.download = `${d.deploy.codigo ?? `diseno-${d.deploy.id}`}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href));
+    } catch (e) { this.avisar(mensajeError(e)); }
   }
 
   /// Transición de ciclo de vida. Devuelve el 422 de aprobación (pendientes) para que la barra lo muestre; otros errores van al toast.

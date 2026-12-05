@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { etiquetaEstado } from '../core/estados';
+import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { MigasService } from '../core/migas.service';
 import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
@@ -50,6 +50,10 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <span class="chip" [class]="d.deploy.estado">{{ estado(d.deploy.estado) }}</span>
         <span class="sp"></span>
         <app-estado />
+        <!-- aria-disabled y no disabled: sigue enfocable y el tooltip explica por qué no se puede -->
+        <button class="btn" type="button" [attr.aria-disabled]="!conPaquete()"
+          [title]="conPaquete() ? 'Descarga la especificación (README, tareas, OpenAPI y DDL) para que una IA la implemente' : 'Aprueba el diseño para generar el paquete'"
+          (click)="conPaquete() && store.descargarPaquete()">Paquete para la IA</button>
         @if (puedeEditar()) {
           <button class="btn" type="button" [disabled]="!store.editable()" (click)="catalogo.set(true)">Agregar del catálogo</button>
           <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.editable()" (click)="store.deshacer()">↶ Deshacer</button>
@@ -125,6 +129,7 @@ export class EditorComponent {
     return `${nivel ? nombreVisible(nivel) + ' está vacío' : 'El diseño está vacío'}: arrastra un elemento desde la paleta para empezar.`;
   });
   readonly puedeEditar = computed(() => puedeEditar(this.store.rol()));
+  readonly conPaquete = computed(() => !estaAbierto(this.store.diseno()?.deploy.estado));
   /// Diálogo de creación abierto: tipo (null = alta rápida Ctrl+K) y dónde soltarlo.
   readonly catalogo = signal(false);
   readonly crear = signal<{ tipo: string | null; pos?: Punto } | null>(null);

@@ -13,6 +13,8 @@ export type { ApiUsuariosIdPatch$Params as ApiUsuariosIdPatch$Params } from './f
 export { apiUsuariosIdPatch as apiUsuariosIdPatch } from './fn/api/api-usuarios-id-patch';
 export type { ApiCatalogoGet$Params as ApiCatalogoGet$Params } from './fn/api/api-catalogo-get';
 export { apiCatalogoGet as apiCatalogoGet } from './fn/api/api-catalogo-get';
+export type { ApiDeploysIdPaqueteGet$Params as ApiDeploysIdPaqueteGet$Params } from './fn/api/api-deploys-id-paquete-get';
+export { apiDeploysIdPaqueteGet as apiDeploysIdPaqueteGet } from './fn/api/api-deploys-id-paquete-get';
 export type { ApiAuthPrimeraCuentaPost$Params as ApiAuthPrimeraCuentaPost$Params } from './fn/api/api-auth-primera-cuenta-post';
 export { apiAuthPrimeraCuentaPost as apiAuthPrimeraCuentaPost } from './fn/api/api-auth-primera-cuenta-post';
 export type { ApiAuthLoginPost$Params as ApiAuthLoginPost$Params } from './fn/api/api-auth-login-post';
