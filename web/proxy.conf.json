@@ -1,0 +1,4 @@
+{
+  "/api": { "target": "https://localhost:7192", "secure": false },
+  "/mcp": { "target": "https://localhost:7192", "secure": false }
+}

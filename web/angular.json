@@ -22,6 +22,16 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "Geist-Variable.woff2",
+                "input": "node_modules/geist/dist/fonts/geist-sans",
+                "output": "fonts"
+              },
+              {
+                "glob": "GeistMono-{Regular,Medium}.woff2",
+                "input": "node_modules/geist/dist/fonts/geist-mono",
+                "output": "fonts"
               }
             ],
             "styles": [
@@ -62,7 +72,10 @@
               "buildTarget": "web:build:development"
             }
           },
-          "defaultConfiguration": "development"
+          "defaultConfiguration": "development",
+          "options": {
+            "proxyConfig": "proxy.conf.json"
+          }
         },
         "test": {
           "builder": "@angular/build:unit-test"

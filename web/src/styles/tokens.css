@@ -1,0 +1,25 @@
+/* Tokens portados del :root de prototipo.html (PROYECTO.md §2). Ningún color fijo fuera de este archivo. */
+@font-face { font-family: Geist; font-weight: 100 900; font-display: swap; src: url('/fonts/Geist-Variable.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 400; font-display: swap; src: url('/fonts/GeistMono-Regular.woff2') format('woff2'); }
+@font-face { font-family: 'Geist Mono'; font-weight: 500; font-display: swap; src: url('/fonts/GeistMono-Medium.woff2') format('woff2'); }
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#EEF1F5, #0E1420);
+  --surface: light-dark(#FFFFFF, #161D2B);
+  --soft: light-dark(#F7F9FC, #1B2333);
+  --ink: light-dark(#172033, #E6EAF2);
+  --muted: light-dark(#5A6478, #9AA4B8);
+  --line: light-dark(#D5DBE5, #2A3446);
+  --dots: light-dark(#C9D1DE, #2A3446);
+  --accent: light-dark(#2E56D6, #7C9BFF);
+  --accentbg: light-dark(#E6ECFF, #1E2A4D);
+  --new: light-dark(#17804F, #4ADE80);
+  --newbg: light-dark(#F2FBF6, #12281E);
+  --mod: light-dark(#8A5A00, #F5B84A);
+  --modbg: light-dark(#FFF4DB, #2E2410);
+  --del: light-dark(#B4322C, #F87171);
+  --delbg: light-dark(#FDECEA, #2E1515);
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
