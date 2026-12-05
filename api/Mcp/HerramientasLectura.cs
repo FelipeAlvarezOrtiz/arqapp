@@ -38,11 +38,11 @@ public sealed class HerramientasLectura(CatalogoTipos catalogo, ListarProyectos.
     public string CatalogoTipos() => catalogo.Json;
 
     [McpServerTool(Name = "listar_proyectos"), Description("Lista los proyectos (sistemas) con su DEPLOY vigente y sus diseños abiertos.")]
-    public async Task<string> ListarProyectos(CancellationToken ct) =>
+    public async Task<string> ListarProyectos(CancellationToken ct = default) =>
         Herramienta.Texto(await proyectos.Handle(new Negocio.Proyectos.ListarProyectos.ListarProyectosQuery(), ct));
 
     [McpServerTool(Name = "listar_componentes"), Description("Componentes (con su ruta) y relaciones de un diseño.")]
-    public async Task<string> ListarComponentes([Description("Id del diseño")] Guid deployId, CancellationToken ct)
+    public async Task<string> ListarComponentes([Description("Id del diseño")] Guid deployId, CancellationToken ct = default)
     {
         var r = await diseno.Handle(deployId, ct);
         if (!r.IsSuccess) return Herramienta.Texto(r);
@@ -62,6 +62,6 @@ public sealed class HerramientasLectura(CatalogoTipos catalogo, ListarProyectos.
     }
 
     [McpServerTool(Name = "buscar_catalogo"), Description("Busca piezas en el catálogo global (todos los sistemas). Úsalo antes de crear una pieza que podría pertenecer a otro sistema.")]
-    public async Task<string> BuscarCatalogo([Description("Texto a buscar en nombre o descripción")] string texto, [Description("Tipo opcional")] string? tipo, CancellationToken ct) =>
+    public async Task<string> BuscarCatalogo([Description("Texto a buscar en nombre o descripción")] string texto, [Description("Tipo opcional")] string? tipo = null, CancellationToken ct = default) =>
         Herramienta.Texto(await piezas.Handle(texto, tipo, ct));
 }
