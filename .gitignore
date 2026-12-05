@@ -492,3 +492,6 @@ dist/
 .angular/
 .env
 .superpowers/
+
+# Clave de Syncfusion (generada, nunca versionada)
+web/src/app/licencia.generated.ts
