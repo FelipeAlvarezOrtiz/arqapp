@@ -11,8 +11,12 @@ export interface FilaVista { id: string; metodo?: string; texto: string; estado:
 export interface NodoVista {
   id: string; tipo: string; etiquetaTipo: string; forma: Forma; nombre: string; descripcion: string; clave: string; metodo?: string;
   estado: Estado; color: string; ancho: number; alto: number;
+  /// Trazo SVG (viewBox 16×16) de los tipos de arquitectura; los demás llevan el punto de color.
+  icono?: string;
   filas: FilaVista[]; lineas: Linea[]; contenedor: boolean; hijos: number;
   ajeno?: string; disputa?: string; pendientes: [number, number];
+  /// Solo en forma UML: compartimentos bajo la cabecera «tipo» (atributos, métodos y lo demás).
+  secciones?: Linea[][];
 }
 export interface FlechaVista {
   id: string; origen: string; destino: string; puertoOrigen?: string;
@@ -22,11 +26,22 @@ export interface FlechaVista {
 export const KINDS: Record<string, string | undefined> = {
   rest: 'REST (síncrona)', datos: 'Acceso a datos', publica: 'Publica mensaje', consume: 'Consume de cola', correo: 'Envía correo', usa: 'Dependencia (UML)', fk: 'Llave foránea',
 };
+/// Iconos de los tipos de arquitectura (catálogo `raiz`): presentación pura, por eso viven aquí y no en el catálogo.
+export const ICONOS: Record<string, string | undefined> = {
+  web: 'M2 3h12v10H2zM2 6h12M4 4.5h1M6 4.5h1',
+  api: 'M6 3C4 3 5 8 3 8c2 0 1 5 3 5M10 3c2 0 1 5 3 5-2 0-1 5-3 5',
+  gateway: 'M2 8h4M10 8h4M6 4h4v8H6zM12 6l2 2-2 2',
+  broker: 'M2 4h12v3H2zM2 9h12v3H2zM4 5.5h1M4 10.5h1',
+  job: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5v3l2 2',
+  mailing: 'M2 4h12v8H2zM2 4l6 5 6-5',
+  db: 'M3 4c0-2.7 10-2.7 10 0v8c0 2.7-10 2.7-10 0zM3 4c0 2.7 10 2.7 10 0M3 8c0 2.7 10 2.7 10 0',
+  externo: 'M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM2 8h12M8 2c-3 3-3 9 0 12M8 2c3 3 3 9 0 12',
+};
 const ASYNC = new Set(['publica', 'consume', 'correo']);
 export const DBO = new Set(['tabla', 'vista', 'procedure', 'function', 'package', 'dbjob', 'secuencia', 'trigger']);
 
 // Medidas de la plantilla HTML (diagrama.component.ts usa las mismas alturas por línea).
-export const MEDIDAS = { pad: 24, cab: 18, nombre: 22, linea: 18, fila: 20, filasPad: 6, entrar: 30 };
+export const MEDIDAS = { pad: 24, cab: 18, nombre: 22, linea: 18, fila: 20, filasPad: 6, entrar: 30, umlCab: 55, umlSec: 13, umlEntrar: 40 };
 const ANCHO: Record<Forma, number> = { box: 250, tbl: 220, uml: 230, ep: 270 };
 
 type Props = Record<string, unknown>;
@@ -75,8 +90,8 @@ export function relLabel(r: RelacionDto, por: Map<string, ComponenteDto>): strin
   if (!b) return 'sin destino';
   const rp = p(r);
   switch (r.tipo) {
-    case 'rest': return b.tipo === 'endpoint' ? nombreVisible(b) : 'REST';
-    case 'datos': return `${s(rp['op']) || '?'} ${b.nombre}`;
+    case 'rest': return b.tipo === 'endpoint' ? nombreVisible(b) : s(p(b)['protocolo']) || 'REST';
+    case 'datos': return `${s(rp['op']) || '?'} ${b.nombre}` + (rp['acc'] ? ` · ${s(rp['acc'])}` : '');
     case 'publica': return 'publica' + (b.tipo === 'cola' ? ' ' + b.nombre : '');
     case 'consume': return 'consume';
     case 'correo': return 'envía' + (b.tipo === 'plantilla' ? ' ' + b.nombre : '');
@@ -155,10 +170,13 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
       ls.push(...cols.slice(0, 8).map(x => ({ texto: x, clase: 'mono' as const })));
       if (cols.length > 8) ls.push({ texto: `y ${cols.length - 8} más`, clase: 'note' });
     }
-    if (forma === 'uml') {
-      const at = lineas(props['atributos']), me = lineas(props['metodos']);
-      ls.push(...at.map(x => ({ texto: x, clase: 'mono' as const })), ...me.map(x => ({ texto: '+ ' + x, clase: 'mono' as const })));
-    }
+    // Como el prototipo: un compartimento por campo que el tipo tenga, con aviso si está vacío.
+    const secciones = forma !== 'uml' ? undefined : camposDe(cat, c.tipo, props).filter(f => f.clave === 'atributos' || f.clave === 'metodos').map((f): Linea[] => {
+      const xs = lineas(props[f.clave]);
+      return xs.length
+        ? xs.map(x => ({ texto: (f.clave === 'metodos' ? '+ ' : '') + x, clase: 'mono' as const }))
+        : [{ texto: 'sin ' + f.etiqueta.toLowerCase().replace(/ \(.*\)/, ''), clase: 'note' as const }];
+    });
     if (ks.length) {
       if (c.tipo === 'api' || c.tipo === 'gateway') {
         filas = ks.filter(k => k.tipo === 'endpoint' || k.tipo === 'ruta').slice(0, 8)
@@ -171,13 +189,14 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
       }
     }
     if (nivel !== null) ls.push(...externos(c.id));
+    if (secciones && ls.length) secciones.push(ls.splice(0));
 
     const contenedor = esContenedor(cat, c.tipo);
     const descripcion = c.descripcion ?? '';
     const M = MEDIDAS;
     const antesDeFilas = M.pad / 2 + M.cab + M.nombre + (descripcion ? M.linea : 0);
     filas.forEach((f, i) => (f.y = antesDeFilas + M.filasPad + i * M.fila + M.fila / 2));
-    const alto = M.pad + M.cab + M.nombre + (descripcion ? M.linea : 0) + (filas.length ? M.filasPad + filas.length * M.fila : 0)
+    const alto = secciones ? M.umlCab + secciones.reduce((a, x) => a + M.umlSec + x.length * M.linea, 0) + (contenedor ? M.umlEntrar : 0) : M.pad + M.cab + M.nombre + (descripcion ? M.linea : 0) + (filas.length ? M.filasPad + filas.length * M.fila : 0)
       + ls.length * M.linea + (contenedor ? M.entrar : 0);
 
     const obligatorios = camposDe(cat, c.tipo, props).filter(f => f.obligatorio).length + 1;
@@ -186,11 +205,11 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
     return {
       id: c.id, tipo: c.tipo, etiquetaTipo: t?.etiqueta ?? c.tipo, forma, nombre: c.nombre, descripcion,
       clave: t?.campoClave ? s(props[t.campoClave]) : '', metodo: c.tipo === 'endpoint' ? s(props['method']) || 'GET' : undefined,
-      estado: estadoDe(c.estadoCambio), color: t?.color ?? '', ancho: ANCHO[forma], alto,
+      estado: estadoDe(c.estadoCambio), color: t?.color ?? '', ancho: ANCHO[forma], alto, icono: ICONOS[c.tipo],
       filas, lineas: ls, contenedor, hijos: ks.length,
       ajeno: c.proyectoDueno.id !== diseno.deploy.proyectoId ? c.proyectoDueno.nombre : undefined,
       disputa: disputa ? textoDisputa(disputa) : undefined,
-      pendientes: [obligatorios - faltan, obligatorios],
+      pendientes: [obligatorios - faltan, obligatorios], secciones,
     };
   }
 

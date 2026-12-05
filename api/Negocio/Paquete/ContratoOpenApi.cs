@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ArqApp.Datos;
+using ArqApp.Negocio.Comun;
 using Microsoft.OpenApi;
 
 namespace ArqApp.Negocio.Paquete;
@@ -25,6 +26,10 @@ public static partial class ContratoOpenApi
         var nombresDto = dtos.Select(d => d.Nombre).ToHashSet();
         foreach (var d in dtos) doc.Components.Schemas[d.Nombre] = Esquema(d, nombresDto, doc);
         var porId = dtos.ToDictionary(d => d.Id);
+        // Un tag por controller: la IA agrupa los endpoints en el controller que corresponde.
+        var ctrl = Controllers.PorEndpoint(hijos, rels);
+        var tags = ctrl.Values.DistinctBy(c => c.Id).OrderBy(c => c.Nombre, StringComparer.Ordinal).ToList();
+        if (tags.Count > 0) doc.Tags = tags.Select(c => new OpenApiTag { Name = c.Nombre, Description = c.Descripcion }).ToHashSet();
 
         var endpoints = hijos.Where(h => h.Tipo == "endpoint" && h.EstadoCambio != EstadoCambio.Baja)
             .Select(e => (E: e, Ruta: e.Nombre.StartsWith('/') ? e.Nombre.Trim() : "/" + e.Nombre.Trim(), Metodo: (Props.Texto(e.Props, "method") ?? "GET").ToUpperInvariant()))
@@ -47,6 +52,7 @@ public static partial class ContratoOpenApi
                 Responses = new OpenApiResponses { ["200"] = new OpenApiResponse { Description = "OK" } },
                 Extensions = new Dictionary<string, IOpenApiExtension> { ["x-estado-cambio"] = new JsonNodeExtension(JsonValue.Create(e.EstadoCambio.ToString())) },
             };
+            if (ctrl.TryGetValue(e.Id, out var c)) op.Tags = new HashSet<OpenApiTagReference> { new(c.Nombre, doc) };
             if (dto is not null)
             {
                 var contenido = new Dictionary<string, IOpenApiMediaType> { ["application/json"] = new OpenApiMediaType { Schema = new OpenApiSchemaReference(dto.Nombre, doc) } };

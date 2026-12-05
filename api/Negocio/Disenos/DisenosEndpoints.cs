@@ -20,7 +20,12 @@ public static class DisenosEndpoints
             .RequireAuthorization()
             .Produces<DisenoDetalle>().ProducesProblem(404);
 
-        g.MapPatch("/deploys/{id:guid}", async (Guid id, ActualizarDatosDiseno.ActualizarDatosDisenoCommand c, ActualizarDatosDiseno.Handler h, CancellationToken ct) =>
+        g.MapGet("/deploys/{id:guid}/validacion", async (Guid id, ValidarArquitectura.Handler h, CancellationToken ct) =>
+                (await h.Handle(id, ct)).ToHttp())
+            .RequireAuthorization()
+            .Produces<IReadOnlyList<Hallazgo>>().ProducesProblem(404);
+
+        g.MapPatch("/deploys/{id:guid}",async (Guid id, ActualizarDatosDiseno.ActualizarDatosDisenoCommand c, ActualizarDatosDiseno.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp())
             .RequireAuthorization(Politicas.Editar)
             .Produces(204).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);

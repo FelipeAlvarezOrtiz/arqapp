@@ -8,7 +8,6 @@ import { ImpactoComponent } from './impacto.component';
 import { DBO, KINDS, nombreVisible, relLabel, rutaDe, textoDisputa } from './traductor';
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'EXEC', 'MERGE'];
-const ACCESO = ['EF Core', 'Dapper', 'ADO.NET'];
 const UML = ['usa', 'recibe', 'devuelve', 'hereda', 'implementa', 'compone', 'enruta'];
 const HEREDADO: EstadoCambio[] = ['Existente', 'Modificado', 'Baja'];
 const MONO = /host|sid|servidor|esquema|basedatos|url|repo|ruta|publica/;
@@ -86,7 +85,7 @@ type Props = Record<string, unknown>;
                   @for (o of ops; track o) { <option [selected]="o === rprop(r, 'op')">{{ o }}</option> }
                 </select>
                 <select aria-label="Acceso" [disabled]="ro" (change)="editarRelProp(r, 'acc', valor($event))">
-                  @for (o of acceso; track o) { <option [selected]="o === rprop(r, 'acc')">{{ o }}</option> }
+                  @for (o of acceso(); track o) { <option [selected]="o === rprop(r, 'acc')">{{ o }}</option> }
                 </select>
               } @else { <span></span><span class="note full">{{ kinds[r.tipo] ?? r.tipo }}</span> }
               @if (!ro) { <span></span><span class="note">{{ r.estadoCambio }}</span><button class="link" style="color:var(--del);text-align:right" type="button" (click)="store.borrarRelacion(r.id)">Quitar</button> }
@@ -113,7 +112,7 @@ type Props = Record<string, unknown>;
         <label>Orden<input type="number" min="1" [value]="r.orden ?? ''" [disabled]="ro" (change)="store.editarRelacion(r, { orden: +valor($event) })" /></label>
         @if (r.tipo === 'datos') {
           <label>Operación<select [disabled]="ro" (change)="editarRelProp(r, 'op', valor($event))">@for (o of ops; track o) { <option [selected]="o === rprop(r, 'op')">{{ o }}</option> }</select></label>
-          <label>Acceso<select [disabled]="ro" (change)="editarRelProp(r, 'acc', valor($event))">@for (o of acceso; track o) { <option [selected]="o === rprop(r, 'acc')">{{ o }}</option> }</select></label>
+          <label>Acceso<select [disabled]="ro" (change)="editarRelProp(r, 'acc', valor($event))">@for (o of acceso(); track o) { <option [selected]="o === rprop(r, 'acc')">{{ o }}</option> }</select></label>
         }
         @if (r.tipo === 'usa') {
           <label>Relación UML<select [disabled]="ro" (change)="editarRelProp(r, 'uml', valor($event))">@for (o of uml; track o) { <option [selected]="o === (rprop(r, 'uml') || 'usa')">{{ o }}</option> }</select></label>
@@ -137,7 +136,7 @@ type Props = Record<string, unknown>;
           @for (r of f.rels; track r.id) {
             <div>
               <span class="mono">{{ rutaOrigen(r) }}</span>
-              <span>{{ etiquetaRel(r) }}{{ rprop(r, 'acc') ? ' · ' + rprop(r, 'acc') : '' }}</span>
+              <span>{{ etiquetaRel(r) }}</span>
               <button class="link" style="text-align:left" type="button" (click)="store.ir(r.origenId)">Ir al origen</button>
             </div>
           }
@@ -157,7 +156,8 @@ export class PanelComponent {
   readonly store = inject(DisenoStore);
   private readonly api = inject(Api);
   readonly ops = OPS;
-  readonly acceso = ACCESO;
+  /// Opciones de acceso a datos: las del campo `acceso` de la API en el catálogo (fuente única).
+  readonly acceso = computed(() => this.store.catalogo()?.tipos['api']?.campos.find(f => f.clave === 'acceso')?.opciones ?? []);
   readonly uml = UML;
   readonly heredado = HEREDADO;
   readonly kinds = KINDS;

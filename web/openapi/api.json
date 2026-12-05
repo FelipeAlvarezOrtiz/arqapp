@@ -529,6 +529,49 @@
         }
       }
     },
+    "/api/deploys/{id}/validacion": {
+      "get": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hallazgo"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/deploys/{id}/estado": {
       "post": {
         "tags": [
@@ -2587,6 +2630,25 @@
           },
           "layout": {
             "$ref": "#/components/schemas/JsonObject"
+          }
+        }
+      },
+      "Hallazgo": {
+        "required": [
+          "componenteId",
+          "texto"
+        ],
+        "type": "object",
+        "properties": {
+          "componenteId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "texto": {
+            "type": "string"
           }
         }
       },

@@ -35,6 +35,7 @@ export type { EstadoResultado } from './models/estado-resultado';
 export type { FotoPieza } from './models/foto-pieza';
 export type { FotoRelacion } from './models/foto-relacion';
 export type { GuardarVistaCommand } from './models/guardar-vista-command';
+export type { Hallazgo } from './models/hallazgo';
 export type { HttpValidationProblemDetails } from './models/http-validation-problem-details';
 export type { JsonObject } from './models/json-object';
 export type { NuevaCuenta } from './models/nueva-cuenta';

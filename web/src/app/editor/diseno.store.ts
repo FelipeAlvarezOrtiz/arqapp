@@ -16,19 +16,20 @@ import { apiDeploysIdRehacerPost } from '../api/fn/api/api-deploys-id-rehacer-po
 import { apiUsuariosPersonasGet } from '../api/fn/api/api-usuarios-personas-get';
 import { apiDeploysIdEstadoPost } from '../api/fn/api/api-deploys-id-estado-post';
 import { apiDeploysIdPaqueteGet } from '../api/fn/api/api-deploys-id-paquete-get';
+import { apiDeploysIdValidacionGet } from '../api/fn/api/api-deploys-id-validacion-get';
 import {
-  BloqueoAprobacion, ComponenteDto, CrearComponenteCommand, DisenoDetalle, EstadoDeploy, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
+  BloqueoAprobacion, ComponenteDto, Hallazgo, CrearComponenteCommand, DisenoDetalle, EstadoDeploy, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
   PiezaCatalogo, RelacionDto, ResultadoDeshacer,
 } from '../api/models';
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
-import { Posiciones, Punto } from './layout';
+import { Lado, Posiciones, Puertos, Punto } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
-export type Layout = { nodos?: Posiciones; [k: string]: unknown };
+export type Layout = { nodos?: Posiciones; puertos?: Puertos; [k: string]: unknown };
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
 export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };
@@ -52,6 +53,8 @@ export class DisenoStore {
   readonly aviso = signal('');
   /// Layout guardado por nivel (clave: id del contenedor o 'raiz'), en el formato de `vista.layout`.
   readonly layouts = signal<Record<string, Layout>>({});
+  /// Ocultar lo dado de baja (componentes y relaciones) en el lienzo. Solo cambia lo que se ve.
+  readonly ocultarBaja = signal(false);
 
   readonly por = computed(() => { const d = this.diseno(); return d ? indice(d) : new Map<string, ComponenteDto>(); });
   readonly hijosDelNivel = computed(() => this.diseno()?.componentes.filter(c => c.parentId === this.nivel()) ?? []);
@@ -65,9 +68,14 @@ export class DisenoStore {
   readonly pendientes = computed(() => { const d = this.diseno(), cat = this.catalogo(); return d && cat ? listaPendientes(d, cat) : []; });
   readonly vista = computed(() => {
     const d = this.diseno(), cat = this.catalogo();
-    return d && cat ? traducir(d, this.nivel(), cat, this.disputas()) : { nodos: [], flechas: [] };
+    if (!d || !cat) return { nodos: [], flechas: [] };
+    const visible = this.ocultarBaja()
+      ? { ...d, componentes: d.componentes.filter(c => c.estadoCambio !== 'Baja'), relaciones: d.relaciones.filter(r => r.estadoCambio !== 'Baja') }
+      : d;
+    return traducir(visible, this.nivel(), cat, this.disputas());
   });
   readonly posicionesGuardadas = computed<Posiciones>(() => this.layouts()[clave(this.nivel())]?.nodos ?? {});
+  readonly puertosGuardados = computed<Puertos>(() => this.layouts()[clave(this.nivel())]?.puertos ?? {});
 
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   readonly editable = computed(() => puedeEditar(this.rol()) && estaAbierto(this.diseno()?.deploy.estado));
@@ -146,12 +154,20 @@ export class DisenoStore {
   irANivel(id: string | null) { this.nivel.set(id); this.seleccion.set(null); }
 
   /// Guarda posiciones del nivel en `vista.layout.nodos` (mezcla con lo ya guardado). Sin permiso, no hace nada.
-  async guardarPosiciones(nivel: string | null, pos: Posiciones) {
+  guardarPosiciones(nivel: string | null, pos: Posiciones) {
+    return this.guardarLayout(nivel, previo => ({ ...previo, nodos: { ...(previo.nodos ?? {}), ...pos } }));
+  }
+
+  /// Guarda el lado de la caja donde queda un extremo de flecha (`vista.layout.puertos`).
+  guardarPuerto(nivel: string | null, flecha: string, extremo: 'o' | 'd', lado: Lado) {
+    return this.guardarLayout(nivel, previo => ({ ...previo, puertos: { ...(previo.puertos ?? {}), [flecha]: { ...previo.puertos?.[flecha], [extremo]: lado } } }));
+  }
+
+  private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {
     const d = this.diseno();
     if (!d || !this.editable()) return;
     const k = clave(nivel);
-    const previo = this.layouts()[k] ?? {};
-    const layout: Layout = { ...previo, nodos: { ...(previo.nodos ?? {}), ...pos } };
+    const layout = cambio(this.layouts()[k] ?? {});
     this.layouts.update(l => ({ ...l, [k]: layout }));
     try { await this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }); }
     catch (e) { this.avisar(mensajeError(e)); }
@@ -243,6 +259,11 @@ export class DisenoStore {
       return c;
     });
     if (r) this.seleccion.set({ tipo: 'nodo', id: r.id });
+    // Solo informa (como "Validar arquitectura"): una API de controllers debería tener uno antes de sus endpoints.
+    const api = cmd.parentId ? this.por().get(cmd.parentId) : undefined;
+    if (r && cmd.tipo === 'endpoint' && api && (api.props as Record<string, unknown>)['estilo'] === 'Controllers'
+      && !this.diseno()?.componentes.some(c => c.parentId === api.id && c.tipo === 'controller'))
+      this.avisar(`${api.nombre} es de controllers: agrega un controller y asocia el endpoint.`);
   }
 
   async usarExistente(piezaId: string) {
@@ -303,6 +324,19 @@ export class DisenoStore {
     const r: ResultadoDeshacer | undefined = await this.mutar(id => this.api.invoke(fn, { id }));
     if (!r) return; // Rechazado llega como 409 y mutar ya mostró la descripción de la API
     this.avisar(r.descripcion || (r.estado === 'Hecho' ? hecho + '.' : nada));
+  }
+
+  /// Observaciones de "Validar arquitectura" (GET /api/deploys/{id}/validacion): toasts informativos que quedan hasta cerrarlos.
+  readonly hallazgos = signal<Hallazgo[]>([]);
+
+  async validar() {
+    const d = this.diseno();
+    if (!d) return;
+    try {
+      const hs = await this.api.invoke(apiDeploysIdValidacionGet, { id: d.deploy.id });
+      this.hallazgos.set(hs);
+      if (!hs.length) this.avisar('Sin observaciones: la arquitectura cumple las reglas.');
+    } catch (e) { this.avisar(mensajeError(e)); }
   }
 
   avisar(texto: string) {
