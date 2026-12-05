@@ -26,7 +26,8 @@ public sealed class CargarSemilla
     {
         public async Task<Result<Unit>> Handle(CancellationToken ct)
         {
-            if (await db.Proyectos.AnyAsync(ct)) return Result<Unit>.Success(Unit.Value);
+            // Solo en una base vacía: con usuarios y sin proyectos (carga en limpio por MCP) no se siembra.
+            if (await db.Proyectos.AnyAsync(ct) || await db.Users.AnyAsync(ct)) return Result<Unit>.Success(Unit.Value);
             try { await Cargar(ct); }
             catch (FalloSemilla f) { return f.Resultado; }
             return Result<Unit>.Success(Unit.Value);
