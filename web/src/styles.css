@@ -61,3 +61,10 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
 @supports (position-area: block-start) {
   .menu-orden { inset: auto; margin: 0 0 4px; position-area: block-start span-inline-start; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
 }
+
+/* Color del tipo (ADR 0016): el catálogo da un hex por tipo (--tipo); en el tema oscuro se aclara para mantener el contraste. */
+.tipo-c {
+  --c: light-dark(var(--tipo), color-mix(in oklch, var(--tipo) 60%, white));
+  /* Fondo teñido: en oscuro se tiñe más para que el tipo se lea igual de lejos. */
+  --cbg: light-dark(color-mix(in srgb, var(--tipo) 12%, var(--surface)), color-mix(in srgb, var(--tipo) 24%, var(--surface)));
+}

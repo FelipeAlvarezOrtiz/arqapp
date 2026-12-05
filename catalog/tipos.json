@@ -14,7 +14,7 @@
     "web": {
       "etiqueta": "Web",
       "plural": "webs",
-      "color": "#5B6CF0",
+      "color": "#0284C7",
       "campoClave": "framework",
       "forma": null,
       "campos": [
@@ -73,7 +73,7 @@
     "api": {
       "etiqueta": "API",
       "plural": "APIs",
-      "color": "#2E56D6",
+      "color": "#15803D",
       "campoClave": "framework",
       "forma": null,
       "campos": [
@@ -172,7 +172,7 @@
     "gateway": {
       "etiqueta": "Gateway",
       "plural": "gateways",
-      "color": "#0F766E",
+      "color": "#4F46E5",
       "campoClave": "producto",
       "forma": null,
       "campos": [
@@ -249,7 +249,7 @@
     "job": {
       "etiqueta": "Job / Worker",
       "plural": "jobs",
-      "color": "#6B4FB3",
+      "color": "#7C3AED",
       "campoClave": "trigger",
       "forma": null,
       "campos": [
@@ -296,7 +296,7 @@
     "mailing": {
       "etiqueta": "Mailing",
       "plural": "mailings",
-      "color": "#BE185D",
+      "color": "#DB2777",
       "campoClave": "proveedor",
       "forma": null,
       "campos": [
@@ -333,7 +333,7 @@
     "cache": {
       "etiqueta": "Cache",
       "plural": "caches",
-      "color": "#0E7490",
+      "color": "#0D9488",
       "campoClave": "producto",
       "forma": null,
       "campos": [
@@ -368,7 +368,7 @@
     "db": {
       "etiqueta": "Base de datos",
       "plural": "BDs",
-      "color": "#B4322C",
+      "color": "#DC2626",
       "campoClave": "motor",
       "forma": null,
       "campos": [
@@ -429,7 +429,7 @@
     "tabla": {
       "etiqueta": "Tabla",
       "plural": "tablas",
-      "color": "#B4322C",
+      "color": "#DC2626",
       "campoClave": null,
       "forma": "tbl",
       "campos": [
@@ -446,7 +446,7 @@
     "vista": {
       "etiqueta": "Vista",
       "plural": "vistas",
-      "color": "#D9534F",
+      "color": "#E11D48",
       "campoClave": null,
       "forma": "tbl",
       "campos": [
@@ -470,7 +470,7 @@
     "procedure": {
       "etiqueta": "Procedure",
       "plural": "procedures",
-      "color": "#9A3412",
+      "color": "#B91C1C",
       "campoClave": null,
       "forma": null,
       "campos": [
@@ -487,7 +487,7 @@
     "function": {
       "etiqueta": "Function",
       "plural": "functions",
-      "color": "#C2410C",
+      "color": "#BE123C",
       "campoClave": "retorna",
       "forma": null,
       "campos": [
@@ -511,7 +511,7 @@
     "package": {
       "etiqueta": "Package",
       "plural": "packages",
-      "color": "#7C2D12",
+      "color": "#991B1B",
       "campoClave": null,
       "forma": null,
       "campos": [],
@@ -523,7 +523,7 @@
     "dbjob": {
       "etiqueta": "Job de BD",
       "plural": "jobs de BD",
-      "color": "#6B4FB3",
+      "color": "#9F1239",
       "campoClave": "horario",
       "forma": null,
       "campos": [
@@ -547,7 +547,7 @@
     "secuencia": {
       "etiqueta": "Secuencia",
       "plural": "secuencias",
-      "color": "#64748B",
+      "color": "#7F1D1D",
       "campoClave": null,
       "forma": null,
       "campos": [
@@ -564,7 +564,7 @@
     "trigger": {
       "etiqueta": "Trigger",
       "plural": "triggers",
-      "color": "#64748B",
+      "color": "#881337",
       "campoClave": "evento",
       "forma": null,
       "campos": [
@@ -588,7 +588,7 @@
     "endpoint": {
       "etiqueta": "Endpoint",
       "plural": "endpoints",
-      "color": "#2E56D6",
+      "color": "#15803D",
       "campoClave": null,
       "forma": "ep",
       "campos": [
@@ -611,7 +611,7 @@
     "controller": {
       "etiqueta": "Controller",
       "plural": "controllers",
-      "color": "#3B5BDB",
+      "color": "#166534",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -635,7 +635,7 @@
     "servicio": {
       "etiqueta": "Servicio",
       "plural": "servicios",
-      "color": "#4C6EF5",
+      "color": "#16A34A",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -659,7 +659,7 @@
     "repositorio": {
       "etiqueta": "Repositorio",
       "plural": "repositorios",
-      "color": "#1971C2",
+      "color": "#047857",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -683,7 +683,7 @@
     "entidad": {
       "etiqueta": "Entidad",
       "plural": "entidades",
-      "color": "#0B7285",
+      "color": "#059669",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -707,7 +707,7 @@
     "dto": {
       "etiqueta": "DTO",
       "plural": "DTOs",
-      "color": "#5F3DC4",
+      "color": "#4D7C0F",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -724,7 +724,7 @@
     "cliente": {
       "etiqueta": "Cliente HTTP",
       "plural": "clientes HTTP",
-      "color": "#0F766E",
+      "color": "#65A30D",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -748,7 +748,7 @@
     "worker": {
       "etiqueta": "Background job",
       "plural": "background jobs",
-      "color": "#6B4FB3",
+      "color": "#14532D",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -772,7 +772,7 @@
     "pagina": {
       "etiqueta": "Página",
       "plural": "páginas",
-      "color": "#5B6CF0",
+      "color": "#0284C7",
       "campoClave": "ruta",
       "forma": null,
       "campos": [
@@ -799,7 +799,7 @@
     "componenteui": {
       "etiqueta": "Componente UI",
       "plural": "componentes UI",
-      "color": "#7048E8",
+      "color": "#0369A1",
       "campoClave": null,
       "forma": null,
       "campos": [
@@ -816,7 +816,7 @@
     "servicioweb": {
       "etiqueta": "Servicio",
       "plural": "servicios",
-      "color": "#4C6EF5",
+      "color": "#0891B2",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -833,7 +833,7 @@
     "modelo": {
       "etiqueta": "Modelo",
       "plural": "modelos",
-      "color": "#5F3DC4",
+      "color": "#075985",
       "campoClave": null,
       "forma": "uml",
       "campos": [
@@ -906,7 +906,7 @@
     "plantilla": {
       "etiqueta": "Plantilla",
       "plural": "plantillas",
-      "color": "#BE185D",
+      "color": "#DB2777",
       "campoClave": "formato",
       "forma": null,
       "campos": [
@@ -983,7 +983,7 @@
     "ruta": {
       "etiqueta": "Ruta",
       "plural": "rutas",
-      "color": "#0F766E",
+      "color": "#4F46E5",
       "campoClave": "publica",
       "forma": null,
       "campos": [

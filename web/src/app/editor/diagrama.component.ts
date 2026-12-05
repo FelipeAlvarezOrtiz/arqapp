@@ -30,20 +30,22 @@ import { TemaService } from '../core/tema.service';
   host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)', '(contextmenu)': '$event.preventDefault()' },
   styles: `
     :host { position: relative; display: block; height: 100%; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 20px 20px; }
-    .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; user-select: none; }
+    .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--cbg, var(--surface)); border: 1.5px solid var(--c, var(--line)); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; user-select: none; }
     .ro .nodo { cursor: pointer; }
     .nodo.disputa { box-shadow: 0 0 0 3px var(--color-disputa), 0 0 16px 2px var(--color-disputa); }
-    .nodo.inc { border-style: dashed; border-color: var(--muted); }
-    .nodo.st-nuevo { background: var(--newbg); border: 2px dashed var(--new); }
-    .nodo.st-modificado { border: 2px solid var(--mod); }
-    .nodo.st-baja { background: var(--delbg); border: 2px solid var(--del); }
+    /* El color es del tipo (ADR 0016); el estado va en la forma: punteado = nuevo, diagonal roja = baja. */
+    .nodo.st-nuevo { border: 2px dashed var(--c, var(--line)); }
+    .nodo.st-baja { position: relative; opacity: .65; }
+    .nodo.st-baja::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--del) calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)); }
     .nodo.st-baja .nn { text-decoration: line-through; }
     .nh { height: 18px; display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; overflow: hidden; }
-    .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
-    .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-    .cmp, .ajeno { font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+    .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; background: var(--c); }
+    .ico { width: 16px; height: 16px; flex: none; color: var(--c); fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+    .cmp, .ajeno, .est { font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
     .cmp { margin-left: auto; }
     .ajeno { color: var(--accent); background: var(--accentbg); border-color: transparent; }
+    .est.nuevo { color: var(--new); background: var(--newbg); border-color: transparent; }
+    .est.modificado { color: var(--mod); background: var(--modbg); border-color: transparent; }
     .nn { height: 22px; line-height: 22px; font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .nd, .ln { height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
     .ln.mono { color: var(--ink); }
@@ -81,15 +83,16 @@ import { TemaService } from '../core/tema.service';
       (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)" (pointerup)="alSoltarEtiqueta()">
       <ng-template #nodeTemplate let-data>
         @let n = data.addInfo;
-        <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'" [class.disputa]="!!n.disputa">
+        <div class="nodo tipo-c f-{{ n.forma }} st-{{ n.estado }}" [style.--tipo]="n.color" [class.disputa]="!!n.disputa">
           @if (n.secciones) {
-            <div class="uh"><small>«{{ n.etiquetaTipo.toLowerCase() }}»@if (n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja') { · {{ n.pendientes[0] }}/{{ n.pendientes[1] }}}</small><div class="nn mono">{{ n.nombre }}</div></div>
+            <div class="uh"><small>«{{ n.etiquetaTipo.toLowerCase() }}»@if (n.estado === 'nuevo' || n.estado === 'modificado') { · {{ n.estado }}}@if (n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja') { · {{ n.pendientes[0] }}/{{ n.pendientes[1] }}}</small><div class="nn mono">{{ n.nombre }}</div></div>
             @for (sec of n.secciones; track $index) {
               <div class="us">@for (l of sec; track $index) { <div class="ln {{ l.clase ?? '' }}">{{ l.texto }}</div> }</div>
             }
           } @else {
           <div class="nh">
-            @if (n.icono) { <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" [style.color]="n.color"><path [attr.d]="n.icono" /></svg> } @else { <span class="dot" [style.background]="n.color"></span> }{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
+            @if (n.icono) { <svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path [attr.d]="n.icono" /></svg> } @else { <span class="dot"></span> }{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
+            @if (n.estado === 'nuevo' || n.estado === 'modificado') { <span class="est {{ n.estado }}">{{ n.estado === 'nuevo' ? 'Nuevo' : 'Modificado' }}</span> }
             @if (n.ajeno) { <span class="ajeno">de {{ n.ajeno }}</span> }
             @if (n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja') { <span class="cmp">{{ n.pendientes[0] }}/{{ n.pendientes[1] }}</span> }
           </div>
