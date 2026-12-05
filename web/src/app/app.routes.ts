@@ -13,7 +13,7 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       { path: '', pathMatch: 'full', component: InicioComponent },
-      { path: 'disenos/:id', component: PendienteComponent, data: { titulo: 'Diseño' } },
+      { path: 'disenos/:id', loadComponent: () => import('./editor/editor.component').then(m => m.EditorComponent) },
       { path: 'catalogo', component: PendienteComponent, data: { titulo: 'Catálogo' } },
       { path: 'perfil', component: PendienteComponent, data: { titulo: 'Perfil' } },
       { path: 'admin', component: PendienteComponent, data: { titulo: 'Administración' } },
