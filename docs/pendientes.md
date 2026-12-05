@@ -53,7 +53,7 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
 
 ## Deuda del MVP (sin orden; tomar según lo que pida la validación)
 
-- [ ] **Pruebas automáticas** para el MCP (`api/Mcp/`, `CargarLote`), el paquete (`api/Negocio/Paquete/`, con los casos del "Review Focus" del plan 5) y la interfaz. Es la deuda principal: dos pruebas estuvieron rotas desde el paso 19 sin que nadie lo notara.
+- [ ] **Pruebas automáticas** para el MCP (`api/Mcp/`, `CargarLote`), el paquete (`api/Negocio/Paquete/`, con los casos del "Review Focus" del plan 5) y la interfaz. Es la deuda principal: dos pruebas estuvieron rotas desde el paso 19 sin que nadie lo notara. `CargarLote` ya tiene `api.tests/CargarLoteTests.cs` (2026-12-04); faltan las herramientas MCP en sí (tokens, `HerramientasEscritura`), el paquete y la interfaz.
 - [ ] **Brechas de la interfaz** listadas al final de `docs/superpowers/plans/2026-12-04-plan-4-angular.md`:
   - flechas sin ruteo automático;
   - caja UML genérica;
