@@ -33,11 +33,25 @@ La IA lee los repos, consulta `catalogo_tipos` y `buscar_catalogo`, crea el proy
 
 ## Herramientas
 
-`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno` y `cargar_lote`. Escribir exige rol Administrador o Editor.
+`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno` y `cargar_lote(deployId, componentes, relaciones?, orden?)`. Escribir exige rol Administrador o Editor.
+
+`orden` (`"columnas"` por defecto, o `"cebolla"`) fija cómo se acomoda el nivel raíz en la carga inicial. Columnas: web | gateway y externo | API | broker · job · mailing | cache | BD, con un máximo de 6 cajas por subcolumna. Cebolla: la web al centro y anillos hacia afuera en ese orden. Solo aplica si el diseño aún no tiene posiciones guardadas; lo calcula el editor la primera vez que alguien lo abre. Después se puede reordenar desde Ordenar → Por columnas o Cebolla (solo en el nivel raíz).
+
+El catálogo incluye el tipo `cache` (Redis, Memcached), y `cargar-asis` lo usa para registrar el uso de caché.
 
 ## Límites conocidos
 
 - `cargar_lote` solo opera sobre diseños abiertos, admite hasta 2000 elementos y rechaza props con claves como `password`, `secret`, `token` o `connectionString`.
 - Es idempotente: repetir la carga no crea nada. Lo que existe en el diseño y no viene en el lote no se borra; se informa en `noIncluidos`.
 - Las piezas de otro sistema se referencian por `piezaId`; fusionar un `externo` con la pieza real queda fuera del MVP.
-- Pendiente: la verificación de punta a punta con Claude Code no se ha corrido; anota aquí lo que la IA no resuelva.
+
+## Prueba de punta a punta con AURORA (2026-12-05)
+
+Carga del as-is real de AURORA con Claude Code, `cargar-asis` desde la carpeta de repos.
+
+**Resuelto**
+- Funcionó mejor de lo esperado: generó el proyecto completo (EmisionesPorIA) con ~70 mil tokens, todo documentado. Para una carga masiva el costo es razonable.
+- **Layout de la carga inicial** (corregido el 2026-12-05): las cajas quedaban en una fila muy larga. Ahora se ordenan por capas, en columnas o en cebolla (ver Herramientas). Diseño: `docs/superpowers/specs/2026-12-05-orden-por-capas-design.md`.
+
+**Por corregir**
+- (nada pendiente por ahora)
