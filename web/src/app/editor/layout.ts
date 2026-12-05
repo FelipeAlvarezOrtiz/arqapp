@@ -19,20 +19,28 @@ const MARGEN = 60, SEP_X = 80, SEP_Y = 80;
 
 /// Orden por capas del nivel raíz: columnas de izquierda a derecha, o anillos desde el centro (cebolla).
 export type ModoOrden = 'columnas' | 'cebolla';
-/// Capas del nivel raíz, de izquierda a derecha (o del centro hacia afuera). Dentro de una capa, primero el orden de esta lista.
-const CAPAS = [['web'], ['gateway', 'externo'], ['api'], ['broker', 'job', 'mailing'], ['cache'], ['db']];
+/// Capas por nivel, de izquierda a derecha (en la raíz, también del centro hacia afuera). Clave: tipo del contenedor, o 'raiz'.
+/// Dentro de una capa, primero el orden de la lista. Un tipo que no está va a una capa final.
+const CAPAS: Record<string, string[][]> = {
+  raiz: [['web'], ['gateway', 'externo'], ['api'], ['broker', 'job', 'mailing'], ['cache'], ['db']],
+  web: [['pagina', 'componenteui'], ['servicioweb'], ['modelo']],
+  api: [['controller', 'endpoint'], ['servicio'], ['repositorio', 'cliente'], ['entidad', 'dto'], ['worker']],
+  db: [['package', 'procedure', 'function', 'dbjob', 'trigger'], ['vista'], ['tabla', 'secuencia']],
+  gateway: [['ruta']],
+  broker: [['exchange'], ['cola']],
+};
 const POR_COLUMNA = 6, SEP_CAPA = 160;
 
 /// Cajas agrupadas por capa (sin capas vacías; tipos desconocidos al final), cada capa ya ordenada:
 /// tipo dentro del grupo, luego cercanía a sus vecinos en las capas ya ubicadas (cruza menos flechas), luego nombre.
-function capasDe(nodos: NodoVista[], flechas: FlechaVista[]): NodoVista[][] {
-  const grupo = (t: string) => { const i = CAPAS.findIndex(g => g.includes(t)); return i < 0 ? CAPAS.length : i; };
-  const sub = (t: string) => Math.max(0, CAPAS[grupo(t)]?.indexOf(t) ?? 0);
+function capasDe(nodos: NodoVista[], flechas: FlechaVista[], tabla: string[][]): NodoVista[][] {
+  const grupo = (t: string) => { const i = tabla.findIndex(g => g.includes(t)); return i < 0 ? tabla.length : i; };
+  const sub = (t: string) => Math.max(0, tabla[grupo(t)]?.indexOf(t) ?? 0);
   const vecinos = new Map<string, string[]>();
   const unir = (a: string, b: string) => (vecinos.get(a) ?? vecinos.set(a, []).get(a)!).push(b);
   for (const f of flechas) { unir(f.origen, f.destino); unir(f.destino, f.origen); }
 
-  const grupos: NodoVista[][] = Array.from({ length: CAPAS.length + 1 }, () => []);
+  const grupos: NodoVista[][] = Array.from({ length: tabla.length + 1 }, () => []);
   for (const n of nodos) grupos[grupo(n.tipo)].push(n);
   const rango = new Map<string, number>(); // posición relativa (0..1) dentro de su capa, de las ya ubicadas
   const capas: NodoVista[][] = [];
@@ -49,10 +57,10 @@ function capasDe(nodos: NodoVista[], flechas: FlechaVista[]): NodoVista[][] {
   return capas;
 }
 
-/// Posiciones de todas las cajas del nivel por capas, sin mirar lo guardado.
-export function porCapas(nodos: NodoVista[], flechas: FlechaVista[], modo: ModoOrden): Posiciones {
+/// Posiciones de todas las cajas del nivel por capas, sin mirar lo guardado. `contenedor`: tipo del nivel (null = raíz).
+export function porCapas(nodos: NodoVista[], flechas: FlechaVista[], modo: ModoOrden, contenedor: string | null = null): Posiciones {
   const out: Posiciones = {};
-  const capas = capasDe(nodos, flechas);
+  const capas = capasDe(nodos, flechas, CAPAS[contenedor ?? 'raiz'] ?? []);
   if (!capas.length) return out;
 
   if (modo === 'columnas') {
@@ -96,8 +104,9 @@ export function porCapas(nodos: NodoVista[], flechas: FlechaVista[], modo: ModoO
   return out;
 }
 
-/// Con `modo` y ningún nodo ubicado (carga inicial por MCP), ordena todo por capas; si no, los nuevos van debajo por profundidad.
-export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado: Posiciones, modo?: ModoOrden): { posiciones: Posiciones; nuevas: string[] } {
+/// Con `modo` y ningún nodo ubicado (carga inicial por MCP o nivel interno recién abierto), ordena todo por capas;
+/// si no, los nuevos van debajo por profundidad.
+export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado: Posiciones, modo?: ModoOrden, contenedor: string | null = null): { posiciones: Posiciones; nuevas: string[] } {
   const out: Posiciones = {};
   const sin: NodoVista[] = [];
   for (const n of nodos) {
@@ -106,7 +115,7 @@ export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado:
     else sin.push(n);
   }
   if (!sin.length) return { posiciones: out, nuevas: [] };
-  if (modo && sin.length === nodos.length) return { posiciones: porCapas(nodos, flechas, modo), nuevas: nodos.map(n => n.id) };
+  if (modo && sin.length === nodos.length) return { posiciones: porCapas(nodos, flechas, modo, contenedor), nuevas: nodos.map(n => n.id) };
 
   // Profundidad = camino más largo desde un nodo que solo origina relaciones (con tope contra ciclos).
   const ids = new Set(nodos.map(n => n.id));

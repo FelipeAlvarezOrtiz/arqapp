@@ -117,14 +117,14 @@ import { TemaService } from '../core/tema.service';
       <span>{{ porcentaje() }}%</span>
       <button type="button" aria-label="Acercar" (click)="zoom(1.2)">+</button>
       <button type="button" (click)="encuadrar()">Encuadrar</button>
-      @if (ordenable() && raiz() && nodos().length) {
+      @if (ordenable() && nodos().length) {
         <button type="button" popovertarget="menu-orden" [disabled]="ordenando()">Ordenar <span aria-hidden="true">▾</span></button>
         <div id="menu-orden" class="menu-orden" popover="auto" #menuOrden>
           <button type="button" (click)="menuOrden.hidePopover(); ordenar()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Separar encimadas</button>
           <button type="button" (click)="menuOrden.hidePopover(); porOrdenar.set('columnas')">Por columnas</button>
-          <button type="button" (click)="menuOrden.hidePopover(); porOrdenar.set('cebolla')">Cebolla</button>
+          @if (contenedor() === null) { <button type="button" (click)="menuOrden.hidePopover(); porOrdenar.set('cebolla')">Cebolla</button> }
         </div>
-      } @else if (ordenable() && flechas().length) { <button type="button" (click)="ordenar()" [disabled]="ordenando()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Ordenar</button> }
+      }
     </div>
     @if (porOrdenar(); as m) {
       <app-confirmar titulo="Ordenar por capas" texto="Reacomoda todas las cajas de este nivel; se pierde la posición que les diste a mano." boton="Ordenar"
@@ -140,8 +140,8 @@ export class DiagramaComponent {
   readonly editable = input(false);
   /// Arrastrar cajas y tramos de flecha (solo vista). Puede valer true aunque `editable` sea false.
   readonly ordenable = input(false);
-  /// Nivel raíz: solo ahí Ordenar ofrece las capas (columnas y cebolla).
-  readonly raiz = input(false);
+  /// Tipo del contenedor del nivel (null = raíz): elige la tabla de capas; la cebolla es solo de la raíz.
+  readonly contenedor = input<string | null>(null);
   /// Clave de la vista (pan y zoom) en localStorage: una por diseño y nivel.
   readonly claveVista = input.required<string>();
   readonly seleccionado = input<string | null>(null);
@@ -435,7 +435,7 @@ export class DiagramaComponent {
     try {
       const d = this.d(), lr = new LineRouting(), t: Tramos = {}, et: Etiquetas = {};
       // Posiciones tal como están en el lienzo (puede haber movimientos aún sin guardar).
-      const actual: Posiciones = modo ? porCapas(this.nodos(), this.flechas(), modo) : {};
+      const actual: Posiciones = modo ? porCapas(this.nodos(), this.flechas(), modo, this.contenedor()) : {};
       if (!modo) for (const n of d.nodes) if (n.id && n.offsetX != null && n.offsetY != null) actual[deDiagrama(n.id)] = { x: Math.round(n.offsetX - (n.width ?? 0) / 2), y: Math.round(n.offsetY - (n.height ?? 0) / 2) };
       const movidas = separar(this.nodos(), actual);
       const aplicar = { ...(modo ? actual : {}), ...movidas };

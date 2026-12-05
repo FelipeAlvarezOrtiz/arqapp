@@ -107,7 +107,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       <div class="app">
         @if (store.editable()) { <app-paleta (elegir)="abrirCrear($event)" /> }
         <div class="mid">
-          <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [raiz]="store.nivel() === null" [posiciones]="layout().posiciones"
+          <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [contenedor]="store.tipoNivel()" [posiciones]="layout().posiciones"
             [editable]="store.editable()" [ordenable]="store.ordenable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()" [etiquetas]="store.etiquetasGuardadas()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" (tramosMovidos)="store.guardarTramos(store.nivel(), $event)" (etiquetasMovidas)="store.guardarEtiquetas(store.nivel(), $event)"
             (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
@@ -157,7 +157,8 @@ export class EditorComponent {
   readonly nivelTexto = computed(() => NIVELES[Math.min(this.store.ruta().length, 2)]);
   readonly claveVista = computed(() => `arq-vista-${this.id()}-${this.store.nivel() ?? 'raiz'}`);
   readonly layout = computed(() => posiciones(this.store.vista().nodos, this.store.vista().flechas, this.store.posicionesGuardadas(),
-    this.store.nivel() === null ? this.store.layouts()['raiz']?.orden : undefined));
+    // Raíz: solo con el orden que dejó una carga por MCP. Niveles internos recién abiertos: siempre por columnas.
+    this.store.nivel() === null ? this.store.layouts()['raiz']?.orden : 'columnas', this.store.tipoNivel()));
   readonly vacio = computed(() => {
     const nivel = this.store.ruta().at(-1);
     if (!this.store.editable()) return 'Este diseño no tiene contenido en este nivel.';

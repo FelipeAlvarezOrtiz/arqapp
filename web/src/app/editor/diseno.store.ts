@@ -58,6 +58,8 @@ export class DisenoStore {
   readonly ocultarBaja = signal(false);
 
   readonly por = computed(() => { const d = this.diseno(); return d ? indice(d) : new Map<string, ComponenteDto>(); });
+  /// Tipo del contenedor que se está viendo (null en la arquitectura).
+  readonly tipoNivel = computed(() => (this.nivel() ? this.por().get(this.nivel()!)?.tipo : null) ?? null);
   readonly hijosDelNivel = computed(() => this.diseno()?.componentes.filter(c => c.parentId === this.nivel()) ?? []);
   /// Contenedores desde la arquitectura hasta el nivel visto (migas).
   readonly ruta = computed(() => {
