@@ -1,14 +1,15 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { esAdmin } from '../core/permisos';
+import { ConfirmarDialog } from '../editor/confirmar.dialog';
 import { MigasService } from '../core/migas.service';
 import { SesionService } from '../core/sesion.service';
 import { TEMAS, TemaService } from '../core/tema.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, FormsModule],
+  imports: [RouterOutlet, RouterLink, FormsModule, ConfirmarDialog],
   styles: `
     :host { display: flex; flex-direction: column; height: 100vh; }
     header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: var(--barra) top / 100% 3px no-repeat, var(--surface); border-bottom: 1px solid var(--line); }
@@ -34,10 +35,13 @@ import { TEMAS, TemaService } from '../core/tema.service';
         <a routerLink="/perfil">Perfil</a>
         @if (admin()) { <a routerLink="/admin">Administración</a> }
         <span class="chip">{{ u.nombre }} · {{ u.rol }}</span>
-        <button class="btn" type="button" (click)="salir()">Cerrar sesión</button>
+        <button class="btn" type="button" (click)="confirmarSalida.set(true)">Cerrar sesión</button>
       }
     </header>
     <main><router-outlet /></main>
+    @if (confirmarSalida()) {
+      <app-confirmar titulo="Cerrar sesión" texto="¿Seguro que quieres cerrar la sesión?" boton="Cerrar sesión" (aceptar)="salir()" (cerrar)="confirmarSalida.set(false)" />
+    }
   `,
 })
 export class ShellComponent {
@@ -47,8 +51,10 @@ export class ShellComponent {
   readonly temas = Object.entries(TEMAS);
   readonly admin = computed(() => esAdmin(this.sesion.usuario()?.rol));
   private readonly router = inject(Router);
+  readonly confirmarSalida = signal(false);
 
   async salir() {
+    this.confirmarSalida.set(false);
     await this.sesion.salir();
     await this.router.navigate(['/login']);
   }
