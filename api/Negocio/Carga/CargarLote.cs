@@ -9,7 +9,7 @@ namespace ArqApp.Negocio.Carga;
 
 public sealed record ElementoLote(string Clave, string Tipo, string Nombre, string? Padre, Guid? PiezaId, string? Descripcion, JsonObject? Props);
 public sealed record RelacionLote(string Origen, string Destino, string? Tipo, int? Orden, JsonObject? Props);
-public sealed record LoteCarga(Guid DeployId, IReadOnlyList<ElementoLote> Componentes, IReadOnlyList<RelacionLote> Relaciones);
+public sealed record LoteCarga(Guid DeployId, IReadOnlyList<ElementoLote> Componentes, IReadOnlyList<RelacionLote> Relaciones, string? Orden = null);
 public sealed record ResultadoCarga(int Creados, int Actualizados, int SinCambios, int RelacionesCreadas, IReadOnlyList<string> NoIncluidos, IReadOnlyList<string> Avisos);
 
 /// Carga un as-is (o una recarga) completo en una sola llamada: valida todo, aplica todo o nada.
@@ -125,6 +125,16 @@ public sealed class CargarLote
             }
             var noIncluidos = inicial.Where(c => !tocados.Contains(c.Id) && c.EstadoCambio != EstadoCambio.Baja).Select(Ruta).Order().ToList();
 
+            // Orden del lienzo raíz: solo en la carga inicial (sin posiciones guardadas); lo aplica el editor al abrir.
+            var vista = await db.Vistas.FirstOrDefaultAsync(v => v.DeployId == deploy.Id && v.ComponenteId == null, ct);
+            if (vista?.Layout["nodos"] is not JsonObject { Count: > 0 })
+            {
+                var layout = vista is null ? new JsonObject() : (JsonObject)vista.Layout.DeepClone();
+                layout["orden"] = lote.Orden ?? "columnas";
+                if (vista is null) db.Vistas.Add(new Vista { Id = Guid.NewGuid(), DeployId = deploy.Id, Layout = layout });
+                else vista.Layout = layout; // instancia nueva: EF no detecta cambios dentro del mismo JsonObject
+            }
+
             await db.SaveChangesAsync(ct); // una sola transacción y un solo grupo de operaciones
 
             var avisos = new List<string>();
@@ -161,6 +171,7 @@ public sealed class CargarLote
         {
             var errores = new List<string>();
             if (lote.Componentes.Count > Maximo) { errores.Add($"Un lote admite como máximo {Maximo} elementos."); return errores; }
+            if (lote.Orden is not (null or "columnas" or "cebolla")) errores.Add("orden debe ser \"columnas\" o \"cebolla\".");
 
             var porClave = new Dictionary<string, ElementoLote>();
             foreach (var e in lote.Componentes)

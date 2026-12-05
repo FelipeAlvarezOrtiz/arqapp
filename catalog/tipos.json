@@ -6,6 +6,7 @@
     "broker",
     "job",
     "mailing",
+    "cache",
     "db",
     "externo"
   ],
@@ -328,6 +329,41 @@
       "hijos": [
         "plantilla"
       ]
+    },
+    "cache": {
+      "etiqueta": "Cache",
+      "plural": "caches",
+      "color": "#0E7490",
+      "campoClave": "producto",
+      "forma": null,
+      "campos": [
+        {
+          "clave": "producto",
+          "etiqueta": "Producto",
+          "control": "opcion",
+          "opciones": [
+            "Redis",
+            "Memcached",
+            "Otro"
+          ],
+          "obligatorio": true
+        },
+        {
+          "clave": "host",
+          "etiqueta": "Host",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        },
+        {
+          "clave": "notas",
+          "etiqueta": "Prefijos y TTL",
+          "control": "texto",
+          "opciones": [],
+          "obligatorio": false
+        }
+      ],
+      "hijos": []
     },
     "db": {
       "etiqueta": "Base de datos",

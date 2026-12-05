@@ -29,9 +29,10 @@ public sealed class HerramientasEscritura(IHttpContextAccessor http, CrearProyec
     [McpServerTool(Name = "cargar_lote"), Description("Carga de una vez componentes y relaciones en un diseño. Valida todo antes de escribir: si algo falla no se aplica nada y se listan los errores. Es idempotente: repetirlo no duplica. Los elementos se identifican por clave; padre es la clave de otro elemento; piezaId referencia una pieza existente del catálogo. Nunca incluyas credenciales en props. Exige rol Editor o Administrador.")]
     public async Task<string> CargarLote([Description("Id del diseño")] Guid deployId,
         [Description("Componentes: {clave, tipo, nombre, padre?, piezaId?, descripcion?, props?}")] List<ElementoLote> componentes,
-        [Description("Relaciones: {origen, destino, tipo?, orden?, props?} con claves de componentes")] List<RelacionLote>? relaciones = null, CancellationToken ct = default)
+        [Description("Relaciones: {origen, destino, tipo?, orden?, props?} con claves de componentes")] List<RelacionLote>? relaciones = null,
+        [Description("Orden del lienzo en la carga inicial: \"columnas\" (por defecto) o \"cebolla\"")] string? orden = null, CancellationToken ct = default)
     {
         Herramienta.ExigirEditor(http);
-        return Herramienta.Texto(await lote.Handle(new(deployId, componentes, relaciones ?? []), ct));
+        return Herramienta.Texto(await lote.Handle(new(deployId, componentes, relaciones ?? [], orden), ct));
     }
 }
