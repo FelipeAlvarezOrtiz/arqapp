@@ -115,9 +115,9 @@ public sealed class ImpactoTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Host_BuscaSinMayusculas()
     {
         var d = await _e.Deploy(await _e.Proyecto("P"), EstadoDeploy.Desplegado, T0);
-        var s = await _e.Componente(d, "servicio", "svc", estado: EstadoCambio.Existente, props: new JsonObject { ["host"] = "Api.Andina.CL" });
-        await _e.Componente(d, "servicio", "otro", estado: EstadoCambio.Existente, props: new JsonObject { ["host"] = "otro.andina.cl" });
-        var r = await Get<PiezaCatalogo[]>("/api/catalogo/host/api.andina.cl");
+        var s = await _e.Componente(d, "servicio", "svc", estado: EstadoCambio.Existente, props: new JsonObject { ["host"] = "Api.Andina.DEMO" });
+        await _e.Componente(d, "servicio", "otro", estado: EstadoCambio.Existente, props: new JsonObject { ["host"] = "otro.andina.demo" });
+        var r = await Get<PiezaCatalogo[]>("/api/catalogo/host/api.andina.demo");
         var p = Assert.Single(r);
         Assert.Equal(s.PiezaId, p.PiezaId);
         Assert.Equal("P", p.ProyectoDueno.Nombre);

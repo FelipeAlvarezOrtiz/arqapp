@@ -199,7 +199,7 @@ export class DisenoStore {
       a.href = URL.createObjectURL(zip);
       a.download = `${d.deploy.codigo ?? `diseno-${d.deploy.id}`}.zip`;
       a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href));
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000); // margen para que la descarga empiece antes de liberar el blob
     } catch (e) { this.avisar(mensajeError(e)); }
   }
 

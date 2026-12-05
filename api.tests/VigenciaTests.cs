@@ -129,9 +129,9 @@ public sealed class VigenciaTests(PostgresFixture pg) : IAsyncLifetime
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             next(app);
-            app.Map("/test/conflicto", b => b.Run(ctx => Result<Unit>.Conflict("x", new { a = 1 }).ToHttp().ExecuteAsync(ctx)));
-            app.Map("/test/ok", b => b.Run(ctx => Result<Unit>.Success(Unit.Value).ToHttp().ExecuteAsync(ctx)));
-            app.Map("/test/concurrencia", b => b.Run(_ => throw new DbUpdateConcurrencyException()));
+            app.Map("/api/test/conflicto", b => b.Run(ctx => Result<Unit>.Conflict("x", new { a = 1 }).ToHttp().ExecuteAsync(ctx)));
+            app.Map("/api/test/ok", b => b.Run(ctx => Result<Unit>.Success(Unit.Value).ToHttp().ExecuteAsync(ctx)));
+            app.Map("/api/test/concurrencia", b => b.Run(_ => throw new DbUpdateConcurrencyException()));
         };
     }
 
@@ -143,19 +143,19 @@ public sealed class VigenciaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Result_SeTraduceAProblemDetails()
     {
         var c = ClienteDePrueba();
-        var r = await c.GetAsync("/test/conflicto");
+        var r = await c.GetAsync("/api/test/conflicto");
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         var p = await r.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("x", p.GetProperty("detail").GetString());
         Assert.Equal(1, p.GetProperty("detalle").GetProperty("a").GetInt32());
 
-        Assert.Equal(HttpStatusCode.NoContent, (await c.GetAsync("/test/ok")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await c.GetAsync("/api/test/ok")).StatusCode);
     }
 
     [Fact]
     public async Task Concurrencia_SeTraduceA409()
     {
-        var r = await ClienteDePrueba().GetAsync("/test/concurrencia");
+        var r = await ClienteDePrueba().GetAsync("/api/test/concurrencia");
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         var p = await r.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("Otra persona modificó esto; recarga.", p.GetProperty("detail").GetString());
