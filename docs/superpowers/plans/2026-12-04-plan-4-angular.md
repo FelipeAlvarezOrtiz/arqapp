@@ -286,3 +286,16 @@ El spike responde **tres preguntas** (la cuarta, exportar, quedó fuera del MVP)
 - [ ] **Step 3: Implementar el Dockerfile, compose y CI.** La migración en el arranque ya está limitada a Development (plan 1); para la demo local se usa Development a propósito y se documenta.
 - [ ] **Step 4: Verificar:** `docker compose down -v && docker compose up -d --build`; el smoke pasa; `dotnet test arqapp.slnx` y `npm test` pasan; `docker history` no muestra la licencia.
 - [ ] **Step 5: Commit** — `paso 28: imagen única, compose completo y smoke e2e`
+
+## Brechas conocidas al cerrar el plan 4 (implementado sin pruebas)
+
+- Sin ruteo automático de flechas (apagado por rendimiento, ADR 0013): pueden cruzar cajas.
+- La caja UML es la genérica de Syncfusion, sin la cabecera «tipo» del prototipo.
+- Para conectar hay que pasar el mouse por el puerto antes de arrastrar.
+- El fondo de la etiqueta de flecha no se ve en tema oscuro.
+- Tras Ctrl+K, a veces el nodo nuevo no queda seleccionado.
+- El tooltip de disputa es el `title` nativo.
+- Admin no edita nombre ni resetea contraseña (la API no lo ofrece).
+- `ListarProyectos.Abiertos` sigue con ese nombre; la UI para restaurar relaciones de un componente no existe.
+- Bundle inicial 498,5 kB con presupuesto de 500 kB.
+- Las pantallas de los pasos 25–27 no se recorrieron en el navegador.
