@@ -11,6 +11,10 @@ export type Puertos = Record<string, { o?: Lado; d?: Lado }>;
 /// Por id de flecha: tramos ortogonales que la persona movió a mano, tal como los da Syncfusion. Sin entrada, ruta automática.
 export type Tramos = Record<string, { direction: 'Top' | 'Bottom' | 'Left' | 'Right'; length: number | null }[]>;
 
+/// Por id de flecha: dónde quedó su etiqueta, tal como la deja Syncfusion al arrastrarla: punto a lo largo de la flecha
+/// (0 = origen, 1 = destino) más un desplazamiento libre desde ahí. Sin entrada, al centro de la flecha.
+export type Etiquetas = Record<string, { offset: number; x: number; y: number }>;
+
 const MARGEN = 60, SEP_X = 80, SEP_Y = 80;
 
 export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado: Posiciones): { posiciones: Posiciones; nuevas: string[] } {

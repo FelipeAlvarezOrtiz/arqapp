@@ -25,11 +25,11 @@ import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
-import { Lado, Posiciones, Puertos, Punto, Tramos } from './layout';
+import { Etiquetas, Lado, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
-export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; [k: string]: unknown };
+export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; etiquetas?: Etiquetas; [k: string]: unknown };
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
 export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };
@@ -77,6 +77,7 @@ export class DisenoStore {
   readonly posicionesGuardadas = computed<Posiciones>(() => this.layouts()[clave(this.nivel())]?.nodos ?? {});
   readonly puertosGuardados = computed<Puertos>(() => this.layouts()[clave(this.nivel())]?.puertos ?? {});
   readonly tramosGuardados = computed<Tramos>(() => this.layouts()[clave(this.nivel())]?.tramos ?? {});
+  readonly etiquetasGuardadas = computed<Etiquetas>(() => this.layouts()[clave(this.nivel())]?.etiquetas ?? {});
 
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   readonly editable = computed(() => puedeEditar(this.rol()) && estaAbierto(this.diseno()?.deploy.estado));
@@ -173,6 +174,11 @@ export class DisenoStore {
   /// Guarda los tramos movidos a mano de una o más flechas (`vista.layout.tramos`).
   guardarTramos(nivel: string | null, tramos: Tramos) {
     return this.guardarLayout(nivel, previo => ({ ...previo, tramos: { ...(previo.tramos ?? {}), ...tramos } }));
+  }
+
+  /// Guarda dónde quedó la etiqueta de una o más flechas (`vista.layout.etiquetas`).
+  guardarEtiquetas(nivel: string | null, etiquetas: Etiquetas) {
+    return this.guardarLayout(nivel, previo => ({ ...previo, etiquetas: { ...(previo.etiquetas ?? {}), ...etiquetas } }));
   }
 
   private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {

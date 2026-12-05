@@ -7,7 +7,7 @@ import {
 } from '@syncfusion/ej2-angular-diagrams';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { LICENCIA } from '../licencia.generated';
-import { Lado, Posiciones, Puertos, Tramos } from './layout';
+import { Etiquetas, Lado, Posiciones, Puertos, Tramos } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
@@ -76,7 +76,7 @@ import { TemaService } from '../core/tema.service';
       [getConnectorDefaults]="conectorEnDibujo" (sourcePointChange)="alMoverExtremo($event, 'o')" (targetPointChange)="alMoverExtremo($event, 'd')"
       (created)="listo.set(true)" (selectionChange)="alSeleccionar($event)" (doubleClick)="alDobleClic($event)"
       (positionChange)="alMover($event)" (segmentChange)="alMoverTramo($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()"
-      (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)">
+      (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)" (pointerup)="alSoltarEtiqueta()">
       <ng-template #nodeTemplate let-data>
         @let n = data.addInfo;
         <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'" [class.disputa]="!!n.disputa">
@@ -130,11 +130,14 @@ export class DiagramaComponent {
   readonly puertos = input<Puertos>({});
   /// Tramos movidos a mano por flecha (vista.layout.tramos). No dispara reconstrucción: se leen al construir.
   readonly tramos = input<Tramos>({});
+  /// Posición de cada etiqueta a lo largo de su flecha (vista.layout.etiquetas). Como los tramos, se lee al construir.
+  readonly etiquetas = input<Etiquetas>({});
 
   readonly seleccionar = output<{ tipo: 'nodo' | 'flecha'; id: string } | null>();
   readonly entrar = output<string>();
   readonly movido = output<Posiciones>();
   readonly tramosMovidos = output<Tramos>();
+  readonly etiquetasMovidas = output<Etiquetas>();
   readonly conectar = output<Conexion>();
   /// El extremo de una flecha se dejó en otro lado de la misma caja.
   readonly moverExtremo = output<{ flecha: string; extremo: 'o' | 'd'; lado: Lado }>();
@@ -163,6 +166,13 @@ export class DiagramaComponent {
   private vistaT?: ReturnType<typeof setTimeout>;
 
   constructor() {
+    // Syncfusion no deja tomar etiquetas con el pan activo: se apaga solo mientras se presiona sobre una (fase de captura,
+    // antes que el diagrama) y se vuelve a prender al soltar.
+    this.host.addEventListener('pointerdown', (e: PointerEvent) => {
+      const id = (e.target as Element).closest('[id^="f_"]')?.id ?? '';
+      const enEtiqueta = this.ordenable() && this.d().connectors.some(c => c.annotations?.[0]?.id && id.startsWith(`${c.id}_${c.annotations[0].id}`));
+      this.d().tool = enEtiqueta ? DiagramTools.SingleSelect : this.herramientas;
+    }, { capture: true });
     effect(() => {
       const nodos = this.nodos(), flechas = this.flechas(), editable = this.editable(), clave = this.claveVista();
       this.puertos();
@@ -238,7 +248,10 @@ export class DiagramaComponent {
       targetDecorator: { shape: 'Arrow', width: 9, height: 9, style: { fill: color, strokeColor: color } },
       annotations: [{
         // Espacios duros: Syncfusion no da padding (ni borde) al fondo de la etiqueta.
-        content: ` ${f.etiqueta} `, constraints: AnnotationConstraints.ReadOnly,
+        content: ` ${f.etiqueta} `, offset: this.etiquetas()[f.id]?.offset ?? 0.5,
+        margin: { left: this.etiquetas()[f.id]?.x ?? 0, top: this.etiquetas()[f.id]?.y ?? 0 },
+        // Con "ordenable" se arrastra libre (sin editar el texto): así se separan etiquetas encimadas.
+        constraints: AnnotationConstraints.ReadOnly | (this.ordenable() ? AnnotationConstraints.Select | AnnotationConstraints.Drag : 0),
         style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['etiqueta'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
       }],
       constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents
@@ -282,6 +295,10 @@ export class DiagramaComponent {
   }
 
   alDobleClic(e: IDoubleClickEventArgs) {
+    // Syncfusion marca "editando texto" en todo doble clic, aunque la etiqueta sea ReadOnly y no abra caja de texto:
+    // sin esto el diagrama queda esperando una edición que nunca llega.
+    const d = this.d();
+    if (d.textEditing && !document.getElementById(d.element.id + '_editBox')) d.textEditing = false;
     const s = e.source as { id?: string; nodes?: NodeModel[] };
     const id = deDiagrama(s.nodes?.[0]?.id ?? s.id ?? '');
     if (id && this.nodos().some(n => n.id === id)) this.entrar.emit(id);
@@ -310,6 +327,21 @@ export class DiagramaComponent {
 
   alMoverTramo(e: ISegmentChangeEventArgs) {
     if (e.state === 'Completed' && e.source.id) this.tramosMovidos.emit({ [e.source.id]: this.tramosDe(e.source) });
+  }
+
+  /// Syncfusion no avisa al soltar una etiqueta: al levantar el puntero se compara cada una con lo guardado.
+  alSoltarEtiqueta() {
+    if (this.d().tool !== this.herramientas) this.d().tool = this.herramientas;
+    if (!this.ordenable()) return;
+    const guardadas = this.etiquetas(), t: Etiquetas = {};
+    for (const c of this.d().connectors) {
+      const a = c.annotations?.[0];
+      if (!c.id || typeof a?.offset !== 'number') continue;
+      const e = { offset: Math.round(a.offset * 1000) / 1000, x: Math.round(a.margin?.left ?? 0), y: Math.round(a.margin?.top ?? 0) };
+      const g = guardadas[c.id] ?? { offset: 0.5, x: 0, y: 0 };
+      if (e.offset !== g.offset || e.x !== g.x || e.y !== g.y) t[c.id] = e;
+    }
+    if (Object.keys(t).length) this.etiquetasMovidas.emit(t);
   }
 
   private tramosDe(c: ConnectorModel) {

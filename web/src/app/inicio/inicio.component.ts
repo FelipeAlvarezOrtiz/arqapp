@@ -99,7 +99,7 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
           <button class="nuevo" type="button" (click)="dialogo.set('proyecto')"><span aria-hidden="true">+</span>Nuevo proyecto</button>
         }
         @for (p of visibles(); track p.id) {
-          <article class="proy" [class.baja]="p.baja" [class.sel]="p.id === seleccion()">
+          <article class="proy" [class.baja]="p.baja" [class.sel]="p.id === seleccion()" (dblclick)="entrarReciente(p)">
             <div class="top">
               <h2><button class="abre" type="button" [attr.aria-expanded]="p.id === seleccion()" aria-controls="detalle-proyecto" (click)="elegir(p.id)">{{ p.nombre }}</button></h2>
               <span class="act" title="Última actividad">{{ fecha(p.actualizadoEn) }}</span>
@@ -207,6 +207,12 @@ export class InicioComponent {
   }
 
   valor(e: Event) { return (e.target as HTMLInputElement).value; }
+
+  /// Doble clic en la tarjeta: al diseño más reciente (el último en curso, que se listan por creación) o, si no hay, al vigente.
+  entrarReciente(p: ProyectoResumen) {
+    const id = p.abiertos.at(-1)?.id ?? p.vigente?.id;
+    if (id) this.abrir(id);
+  }
 
   abrir(disenoId: string) { void this.router.navigate(['/disenos', disenoId]); }
 }
