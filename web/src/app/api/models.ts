@@ -42,6 +42,7 @@ export type { NuevoToken } from './models/nuevo-token';
 export type { NuevoUsuario } from './models/nuevo-usuario';
 export type { OrigenProyecto } from './models/origen-proyecto';
 export type { PasoHistoria } from './models/paso-historia';
+export type { Persona } from './models/persona';
 export type { PiezaCatalogo } from './models/pieza-catalogo';
 export type { PlanActualizacion } from './models/plan-actualizacion';
 export type { ProblemaActualizacion } from './models/problema-actualizacion';

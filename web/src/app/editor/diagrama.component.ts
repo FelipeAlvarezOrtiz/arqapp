@@ -22,6 +22,7 @@ interface Vista { x: number; y: number; z: number }
     :host { position: relative; display: block; height: 100%; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 20px 20px; }
     .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; }
     .ro .nodo { cursor: pointer; }
+    .nodo.disputa { box-shadow: 0 0 0 3px var(--color-disputa), 0 0 16px 2px var(--color-disputa); }
     .nodo.inc { border-style: dashed; border-color: var(--muted); }
     .nodo.st-nuevo { background: var(--newbg); border: 2px dashed var(--new); }
     .nodo.st-modificado { border: 2px solid var(--mod); }
@@ -60,7 +61,7 @@ interface Vista { x: number; y: number; z: number }
       (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()">
       <ng-template #nodeTemplate let-data>
         @let n = data.addInfo;
-        <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'">
+        <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'" [class.disputa]="!!n.disputa" [attr.title]="n.disputa ?? null">
           <div class="nh">
             <span class="dot" [style.background]="n.color"></span>{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
             @if (n.ajeno) { <span class="ajeno">de {{ n.ajeno }}</span> }

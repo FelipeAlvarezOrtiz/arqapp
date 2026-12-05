@@ -6,6 +6,7 @@ import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
 import { CrearDialog, NuevoElemento } from './crear.dialog';
 import { Conexion, DiagramaComponent } from './diagrama.component';
+import { EstadoComponent } from './estado.component';
 import { DuplicadoDialog } from './duplicado.dialog';
 import { PaletaComponent } from './paleta.component';
 import { PanelComponent } from './panel.component';
@@ -18,7 +19,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
 
 @Component({
   selector: 'app-editor',
-  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog],
+  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent],
   providers: [DisenoStore],
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; }
@@ -47,6 +48,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <h1>{{ d.deploy.nombre }}</h1>
         <span class="chip" [class]="d.deploy.estado">{{ estado(d.deploy.estado) }}</span>
         <span class="sp"></span>
+        <app-estado />
         @if (puedeEditar()) {
           <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.editable()" (click)="store.deshacer()">↶ Deshacer</button>
           <button class="btn" type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" [disabled]="!store.editable()" (click)="store.rehacer()">↷ Rehacer</button>
@@ -65,6 +67,11 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         }
         <span class="lvl">{{ nivelTexto() }}</span>
       </nav>
+      @if (d.desactualizado) {
+        <div class="ro">Otro diseño llegó a producción. Actualiza antes de desplegar.
+          @if (puedeEditar()) { <a class="btn pri" style="display:inline-flex;align-items:center" [routerLink]="['/disenos', d.deploy.id, 'actualizar']">Actualizar</a> }
+        </div>
+      }
       @if (store.motivoSoloLectura()) { <div class="ro">{{ store.motivoSoloLectura() }}</div> }
       @if (asis()) {
         <div class="asis">
@@ -129,6 +136,7 @@ export class EditorComponent {
     document.addEventListener('keydown', tecla, true);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', tecla, true));
     effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); }); });
+    effect(() => { const s = this.store.seleccion(); if (s?.tipo === 'nodo') untracked(() => void this.store.cargarDisputas()); });
     effect(() => { const d = this.store.diseno(); this.migas.migas.set(d ? [d.deploy.codigo ?? d.deploy.nombre] : []); });
     effect(() => {
       const { posiciones: pos, nuevas } = this.layout();

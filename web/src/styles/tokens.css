@@ -19,6 +19,7 @@
   --mod: light-dark(#8A5A00, #F5B84A);
   --modbg: light-dark(#FFF4DB, #2E2410);
   --del: light-dark(#B4322C, #F87171);
+  --color-disputa: light-dark(#E0A800, #FACC15);
   --delbg: light-dark(#FDECEA, #2E1515);
 }
 :root[data-theme=light] { color-scheme: light; }

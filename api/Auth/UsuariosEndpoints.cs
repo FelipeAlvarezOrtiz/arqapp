@@ -9,6 +9,7 @@ public record NuevoUsuario(string Email, string Nombre, string Password, string 
 
 public record UsuarioResumen(Guid Id, string Email, string Nombre, string Rol, bool Bloqueado);
 public record UsuarioCreado(Guid Id);
+public record Persona(Guid Id, string Nombre);
 public record CambioUsuario(string? Rol, bool? Bloqueado);
 
 public static class UsuariosEndpoints
@@ -41,6 +42,15 @@ public static class UsuariosEndpoints
             return filas.Select(f => new UsuarioResumen(f.Id, f.Email!, f.Nombre, f.Rol!, f.LockoutEnd > ahora)).ToList();
         }).RequireAuthorization(Politicas.Administrar)
           .Produces<List<UsuarioResumen>>();
+
+        // Lista liviana para "Asignado a": cualquier sesión, solo id y nombre (sin correo ni rol).
+        app.MapGet("/api/usuarios/personas", async (AppDbContext db, TimeProvider reloj) =>
+        {
+            var ahora = reloj.GetUtcNow();
+            var filas = await db.Users.AsNoTracking().OrderBy(u => u.Nombre).Select(u => new { u.Id, u.Nombre, u.LockoutEnd }).ToListAsync();
+            return filas.Where(f => !(f.LockoutEnd > ahora)).Select(f => new Persona(f.Id, f.Nombre)).ToList();
+        }).RequireAuthorization()
+          .Produces<List<Persona>>();
 
         app.MapPatch("/api/usuarios/{id:guid}", async (Guid id, CambioUsuario c, ClaimsPrincipal yo, UserManager<Usuario> um, AppDbContext db) =>
         {

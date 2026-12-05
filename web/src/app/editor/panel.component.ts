@@ -4,7 +4,7 @@ import { apiPiezasPiezaIdDependientesGet } from '../api/fn/api/api-piezas-pieza-
 import { ComponenteDto, EstadoCambio, JsonObject, RelacionDto } from '../api/models';
 import { Campo, camposDe, esContenedor } from '../core/catalogo.service';
 import { DisenoStore } from './diseno.store';
-import { DBO, KINDS, nombreVisible, relLabel, rutaDe } from './traductor';
+import { DBO, KINDS, nombreVisible, relLabel, rutaDe, textoDisputa } from './traductor';
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'EXEC', 'MERGE'];
 const ACCESO = ['EF Core', 'Dapper', 'ADO.NET'];
@@ -34,6 +34,7 @@ type Props = Record<string, unknown>;
     @let ro = !store.editable();
     @if (nodo(); as c) {
       <h2>{{ etiqueta(c.tipo) }}</h2>
+      @for (t of disputasDe(c); track t) { <div class="aviso" style="outline:2px solid var(--color-disputa)">{{ t }}. No bloquea: coordina con esa persona para que los cambios sean compatibles.</div> }
       @if (ajeno(); as a) {
         <div class="aviso">Esta pieza es de {{ a }}{{ sistemas() !== null ? ' y la usan ' + sistemas() + (sistemas() === 1 ? ' sistema' : ' sistemas') : '' }}: los cambios deben ser compatibles (campos nuevos opcionales y nullables).</div>
       }
@@ -202,6 +203,7 @@ export class PanelComponent {
     });
   }
 
+  disputasDe(c: ComponenteDto) { return this.store.disputas().filter(d => d.componenteId === c.id).map(textoDisputa); }
   etiqueta(tipo: string) { return this.store.catalogo()?.tipos[tipo]?.etiqueta ?? tipo; }
   contenedor(c: ComponenteDto) { const cat = this.store.catalogo(); return !!cat && esContenedor(cat, c.tipo); }
   prop(c: ComponenteDto, k: string) { return String((c.props as Props)[k] ?? ''); }

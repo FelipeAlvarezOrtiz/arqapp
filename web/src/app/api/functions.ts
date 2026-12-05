@@ -7,6 +7,8 @@ export type { ApiUsuariosGet$Params as ApiUsuariosGet$Params } from './fn/api/ap
 export { apiUsuariosGet as apiUsuariosGet } from './fn/api/api-usuarios-get';
 export type { ApiUsuariosPost$Params as ApiUsuariosPost$Params } from './fn/api/api-usuarios-post';
 export { apiUsuariosPost as apiUsuariosPost } from './fn/api/api-usuarios-post';
+export type { ApiUsuariosPersonasGet$Params as ApiUsuariosPersonasGet$Params } from './fn/api/api-usuarios-personas-get';
+export { apiUsuariosPersonasGet as apiUsuariosPersonasGet } from './fn/api/api-usuarios-personas-get';
 export type { ApiUsuariosIdPatch$Params as ApiUsuariosIdPatch$Params } from './fn/api/api-usuarios-id-patch';
 export { apiUsuariosIdPatch as apiUsuariosIdPatch } from './fn/api/api-usuarios-id-patch';
 export type { ApiCatalogoGet$Params as ApiCatalogoGet$Params } from './fn/api/api-catalogo-get';

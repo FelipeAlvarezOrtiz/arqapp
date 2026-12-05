@@ -13,9 +13,10 @@ import { apiRelacionesIdPatch } from '../api/fn/api/api-relaciones-id-patch';
 import { apiRelacionesIdDelete } from '../api/fn/api/api-relaciones-id-delete';
 import { apiDeploysIdDeshacerPost } from '../api/fn/api/api-deploys-id-deshacer-post';
 import { apiDeploysIdRehacerPost } from '../api/fn/api/api-deploys-id-rehacer-post';
-import { apiUsuariosGet } from '../api/fn/api/api-usuarios-get';
+import { apiUsuariosPersonasGet } from '../api/fn/api/api-usuarios-personas-get';
+import { apiDeploysIdEstadoPost } from '../api/fn/api/api-deploys-id-estado-post';
 import {
-  ComponenteDto, CrearComponenteCommand, DisenoDetalle, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
+  BloqueoAprobacion, ComponenteDto, CrearComponenteCommand, DisenoDetalle, EstadoDeploy, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
   PiezaCatalogo, RelacionDto, ResultadoDeshacer,
 } from '../api/models';
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
@@ -101,7 +102,11 @@ export class DisenoStore {
   async cargarDisputas() {
     const d = this.diseno();
     if (!d) return;
-    try { this.disputas.set(await this.api.invoke(apiDeploysIdDisputasGet, { id: d.deploy.id })); } catch { /* el brillo no bloquea nada */ }
+    try {
+      const nuevas = await this.api.invoke(apiDeploysIdDisputasGet, { id: d.deploy.id });
+      // Solo si cambió: asignar reconstruye el diagrama.
+      if (JSON.stringify(nuevas) !== JSON.stringify(this.disputas())) this.disputas.set(nuevas);
+    } catch { /* el brillo no bloquea nada */ }
   }
 
   private aplicar(d: DisenoDetalle) {
@@ -157,12 +162,12 @@ export class DisenoStore {
   readonly duplicados = signal<{ candidatas: PiezaCatalogo[]; creacion: Creacion } | null>(null);
   /// Borrado que pide confirmación (subárbol con más de un elemento).
   readonly porBorrar = signal<{ id: string; nombre: string; cuantos: number; heredado: boolean } | null>(null);
-  /// Personas para "Asignado a". GET /api/usuarios es solo de Administrador: para los demás queda solo uno mismo.
+  /// Personas para "Asignado a" (GET /api/usuarios/personas: cualquier sesión, solo id y nombre).
   readonly personas = signal<Persona[]>([]);
 
   async cargarPersonas() {
     const yo = this.sesion.usuario();
-    try { this.personas.set((await this.api.invoke(apiUsuariosGet)).filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }))); }
+    try { this.personas.set(await this.api.invoke(apiUsuariosPersonasGet)); }
     catch { this.personas.set(yo ? [{ id: yo.id, nombre: yo.nombre }] : []); }
   }
 
@@ -180,6 +185,24 @@ export class DisenoStore {
       await this.recargar();
       this.avisar(m);
       return undefined;
+    }
+  }
+
+  /// Transición de ciclo de vida. Devuelve el 422 de aprobación (pendientes) para que la barra lo muestre; otros errores van al toast.
+  async cambiarEstado(estado: EstadoDeploy): Promise<BloqueoAprobacion | null> {
+    const d = this.diseno();
+    if (!d) return null;
+    try {
+      await this.api.invoke(apiDeploysIdEstadoPost, { id: d.deploy.id, body: { estado } });
+      await this.recargar();
+      void this.cargarDisputas();
+      return null;
+    } catch (e) {
+      const err = e as { status?: number; error?: { detalle?: BloqueoAprobacion } };
+      await this.recargar();
+      if (err.status === 422 && err.error?.detalle) return err.error.detalle;
+      this.avisar(mensajeError(e));
+      return null;
     }
   }
 

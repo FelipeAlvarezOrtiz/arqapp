@@ -83,6 +83,28 @@
         }
       }
     },
+    "/api/usuarios/personas": {
+      "get": {
+        "tags": [
+          "api"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Persona"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usuarios/{id}": {
       "patch": {
         "tags": [
@@ -2681,6 +2703,22 @@
           },
           "estadoCambio": {
             "$ref": "#/components/schemas/EstadoCambio"
+          }
+        }
+      },
+      "Persona": {
+        "required": [
+          "id",
+          "nombre"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
           }
         }
       },
