@@ -13,7 +13,7 @@ using Npgsql;
 namespace ArqApp.Tests.Infra;
 
 /// Cada instancia usa su propia base de datos dentro del contenedor compartido.
-public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Program>
+public sealed class ApiFactory(PostgresFixture pg, int loginPorMinuto = 100_000) : WebApplicationFactory<Program>
 {
     public const string Clave = "Clave-Segura1";
 
@@ -26,6 +26,7 @@ public sealed class ApiFactory(PostgresFixture pg) : WebApplicationFactory<Progr
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Arqapp", _cadena);
         builder.UseSetting("Semilla:Activa", "false");
+        builder.UseSetting("Seguridad:LoginPorMinuto", loginPorMinuto.ToString()); // TestServer no trae IP: todas las pruebas caen en la misma partición
         builder.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<TimeProvider>(Reloj)));
     }
 

@@ -34,7 +34,10 @@ export class SesionService {
 
 /// Texto en español de un error de la API (ProblemDetails.detail), o el genérico.
 export function mensajeError(e: unknown): string {
-  const err = (e as { error?: { detail?: string; title?: string; errors?: Record<string, string[]> } })?.error;
+  type Problema = { detail?: string; title?: string; errors?: Record<string, string[]> };
+  let err = (e as { error?: Problema | string })?.error;
+  // Los endpoints sin cuerpo se piden con responseType 'text': el ProblemDetails llega como string.
+  if (typeof err === 'string') { try { err = JSON.parse(err) as Problema; } catch { err = undefined; } }
   const validacion = err?.errors ? Object.values(err.errors).flat().join(' ') : '';
   return err?.detail ?? (validacion || err?.title) ?? 'No se pudo completar la acción.';
 }

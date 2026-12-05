@@ -36,7 +36,7 @@ public static class AuthEndpoints
                 return Results.Problem("Ya existe una cuenta. Pide a un Administrador que te cree una.", statusCode: StatusCodes.Status409Conflict); // otra primera cuenta ganó la carrera
             }
             return Results.Created("/api/auth/yo", null);
-        });
+        }).RequireRateLimiting("login");
 
         g.MapPost("/login", async (Credenciales c, SignInManager<Usuario> sm) =>
         {
@@ -44,10 +44,12 @@ public static class AuthEndpoints
             if (r.Succeeded) return Results.Ok();
             if (r.IsLockedOut) return Results.Problem("Cuenta bloqueada temporalmente por intentos fallidos.", statusCode: StatusCodes.Status423Locked);
             return Results.Problem("Email o contraseña incorrectos.", statusCode: StatusCodes.Status401Unauthorized);
-        });
+        }).RequireRateLimiting("login");
 
-        g.MapPost("/logout", async (SignInManager<Usuario> sm) =>
+        g.MapPost("/logout", async (ClaimsPrincipal p, SignInManager<Usuario> sm) =>
         {
+            // La cookie es un ticket autocontenido: cambiar el sello la invalida en el servidor, no solo en el navegador.
+            if (await sm.UserManager.GetUserAsync(p) is { } u) await sm.UserManager.UpdateSecurityStampAsync(u);
             await sm.SignOutAsync();
             return Results.NoContent();
         }).RequireAuthorization();

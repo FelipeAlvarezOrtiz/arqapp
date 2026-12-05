@@ -1,6 +1,6 @@
 # Seguridad de la sesión: límite de intentos y deuda pendiente
 
-Fecha: 2026-12-05 · Estado: propuesta, sin implementar.
+Fecha: 2026-12-05 · Estado: implementado el 2026-12-05, salvo 2.4 (a decidir) y 2.5 (para el despliegue).
 
 ## Contexto
 

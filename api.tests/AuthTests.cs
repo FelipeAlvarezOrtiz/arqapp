@@ -71,6 +71,45 @@ public sealed class AuthTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
+    public async Task Login_CuartoIntento_Devuelve429()
+    {
+        using var f = new ApiFactory(pg, loginPorMinuto: 3);
+        var c = f.ClienteSinCsrf();
+        c.DefaultRequestHeaders.Add(CsrfHeaderMiddleware.Header, "1");
+        var mala = new { email = "nadie@arqapp.test", password = "Incorrecta-1" };
+        for (var i = 0; i < 3; i++)
+            Assert.Equal(HttpStatusCode.Unauthorized, (await c.PostAsJsonAsync("/api/auth/login", mala)).StatusCode);
+        var r = await c.PostAsJsonAsync("/api/auth/login", mala);
+        Assert.Equal(HttpStatusCode.TooManyRequests, r.StatusCode);
+        Assert.NotNull(r.Headers.RetryAfter);
+    }
+
+    [Fact]
+    public async Task Logout_InvalidaLaCookieEnElServidor()
+    {
+        var c = Cliente();
+        await c.PostAsJsonAsync("/api/auth/primera-cuenta", Cuenta());
+        var login = await c.PostAsJsonAsync("/api/auth/login", new { email = "felipe@arqapp.test", password = ApiFactory.Clave });
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(v => v.StartsWith("arqapp.sesion=")).Split(';')[0];
+        (await c.PostAsync("/api/auth/logout", null)).EnsureSuccessStatusCode();
+        _f.Reloj.Advance(TimeSpan.FromMinutes(2)); // pasa el intervalo de validación del sello
+
+        var robada = _f.CreateClient(new() { BaseAddress = new Uri("https://localhost"), HandleCookies = false });
+        robada.DefaultRequestHeaders.Add("Cookie", cookie);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await robada.GetAsync("/api/auth/yo")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Respuestas_TraenCabecerasDeSeguridad()
+    {
+        var r = await Cliente().GetAsync("/api/salud");
+        Assert.Contains("frame-ancestors 'none'", r.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("nosniff", r.Headers.GetValues("X-Content-Type-Options").Single());
+        Assert.True(r.Headers.Contains("Referrer-Policy"));
+        Assert.True(r.Headers.Contains("Permissions-Policy"));
+    }
+
+    [Fact]
     public async Task Yo_SinSesion_Devuelve401()
     {
         var r = await Cliente().GetAsync("/api/auth/yo");

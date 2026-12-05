@@ -16,6 +16,8 @@ using ArqApp.Operaciones;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,12 +45,17 @@ builder.Services.AddIdentityCore<Usuario>(o =>
         o.User.RequireUniqueEmail = true;
         o.Lockout.MaxFailedAccessAttempts = 5;
         o.Lockout.AllowedForNewUsers = true;
+        o.Password.RequiredLength = 12; // NIST 800-63B: el largo pesa más que la composición
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<AppDbContext>()
     .AddSignInManager();
+// El logout cambia el sello de seguridad; con este intervalo, una cookie robada deja de servir en a lo más un minuto.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.ConfigureApplicationCookie(o =>
 {
+    o.ExpireTimeSpan = TimeSpan.FromHours(8);
+    o.SlidingExpiration = true;
     o.Cookie.Name = "arqapp.sesion";
     o.Cookie.HttpOnly = true;
     o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
@@ -63,6 +70,29 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Politicas.Gobernar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto))
     .AddPolicy(Politicas.Mcp, p => p.AddAuthenticationSchemes(TokenMcpHandler.Esquema).RequireAuthenticatedUser());
 
+// Límite de intentos de login por IP (contra password spraying); complementa el bloqueo por cuenta.
+// shortcut: detrás de IIS/F5 todas las IP son la del proxy; ese día va UseForwardedHeaders con KnownProxies.
+builder.Services.AddRateLimiter(o =>
+{
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "desconocida",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = ctx.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguridad:LoginPorMinuto", 10),
+            Window = TimeSpan.FromMinutes(1),
+        }));
+    o.OnRejected = async (c, _) =>
+    {
+        var espera = c.Lease.TryGetMetadata(MetadataName.RetryAfter, out var t) ? (int)Math.Ceiling(t.TotalSeconds) : 60;
+        c.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        c.HttpContext.Response.Headers.RetryAfter = espera.ToString();
+        await c.HttpContext.RequestServices.GetRequiredService<IProblemDetailsService>().WriteAsync(new()
+        {
+            HttpContext = c.HttpContext,
+            ProblemDetails = { Status = StatusCodes.Status429TooManyRequests, Detail = "Demasiados intentos. Espera un minuto y vuelve a intentar." },
+        });
+    };
+});
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer()
@@ -98,10 +128,26 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.UseHttpsRedirection();
+app.Use((ctx, next) =>
+{
+    // Scalar (solo en Development) trae sus propios scripts; el resto, SPA incluida, va con CSP.
+    if (!ctx.Request.Path.StartsWithSegments("/scalar"))
+    {
+        var h = ctx.Response.Headers;
+        h.ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+        h.XContentTypeOptions = "nosniff";
+        h["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+    }
+    return next(ctx);
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseMiddleware<CsrfHeaderMiddleware>();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.Use(async (ctx, next) =>
 {
     // Firma las operaciones de la request con el usuario autenticado; /mcp es solo Bearer y firma como MCP.
