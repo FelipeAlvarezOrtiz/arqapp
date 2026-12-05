@@ -4,6 +4,7 @@ import { apiPiezasPiezaIdDependientesGet } from '../api/fn/api/api-piezas-pieza-
 import { ComponenteDto, EstadoCambio, JsonObject, RelacionDto } from '../api/models';
 import { Campo, camposDe, esContenedor } from '../core/catalogo.service';
 import { DisenoStore } from './diseno.store';
+import { ImpactoComponent } from './impacto.component';
 import { DBO, KINDS, nombreVisible, relLabel, rutaDe, textoDisputa } from './traductor';
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'EXEC', 'MERGE'];
@@ -16,6 +17,7 @@ type Props = Record<string, unknown>;
 /// Propiedades de lo seleccionado. Guarda al perder el foco (evento change) con PATCH y la versión que se tiene.
 @Component({
   selector: 'app-panel',
+  imports: [ImpactoComponent],
   styles: `
     :host { flex: 0 0 330px; padding: 16px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
     h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -100,6 +102,7 @@ type Props = Record<string, unknown>;
           </label>
         }
       }
+      <app-impacto [c]="c" />
       @if (contenedor(c)) { <button class="btn pri" type="button" (click)="store.entrar(c.id)">Entrar a {{ nombre(c) }}</button> }
       @if (!ro) { <button class="btn danger" type="button" (click)="store.pedirBorrar(c.id)">Eliminar {{ etiqueta(c.tipo).toLowerCase() }}</button> }
     } @else if (flecha(); as f) {

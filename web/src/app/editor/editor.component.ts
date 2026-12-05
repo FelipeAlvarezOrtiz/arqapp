@@ -5,6 +5,7 @@ import { MigasService } from '../core/migas.service';
 import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
 import { CrearDialog, NuevoElemento } from './crear.dialog';
+import { AgregarCatalogoDialog } from './agregar-catalogo.dialog';
 import { Conexion, DiagramaComponent } from './diagrama.component';
 import { EstadoComponent } from './estado.component';
 import { DuplicadoDialog } from './duplicado.dialog';
@@ -19,7 +20,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
 
 @Component({
   selector: 'app-editor',
-  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent],
+  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent, AgregarCatalogoDialog],
   providers: [DisenoStore],
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; }
@@ -50,6 +51,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <span class="sp"></span>
         <app-estado />
         @if (puedeEditar()) {
+          <button class="btn" type="button" [disabled]="!store.editable()" (click)="catalogo.set(true)">Agregar del catálogo</button>
           <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.editable()" (click)="store.deshacer()">↶ Deshacer</button>
           <button class="btn" type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" [disabled]="!store.editable()" (click)="store.rehacer()">↷ Rehacer</button>
         }
@@ -96,6 +98,9 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       @if (store.duplicados(); as dup) {
         <app-duplicado [candidatas]="dup.candidatas" (usar)="store.usarExistente($event)" (crearIgual)="store.crearIgual(dup.creacion)" (cerrar)="store.duplicados.set(null)" />
       }
+      @if (catalogo()) {
+        <app-agregar-catalogo (agregar)="agregarDelCatalogo($event)" (cerrar)="catalogo.set(false)" />
+      }
       @if (store.porBorrar(); as b) {
         <app-confirmar titulo="Eliminar {{ b.nombre }}" [texto]="textoBorrar(b)" (aceptar)="store.borrar(b.id)" (cerrar)="store.porBorrar.set(null)" />
       }
@@ -121,6 +126,7 @@ export class EditorComponent {
   });
   readonly puedeEditar = computed(() => puedeEditar(this.store.rol()));
   /// Diálogo de creación abierto: tipo (null = alta rápida Ctrl+K) y dónde soltarlo.
+  readonly catalogo = signal(false);
   readonly crear = signal<{ tipo: string | null; pos?: Punto } | null>(null);
   readonly permitidos = computed(() => {
     const cat = this.store.catalogo(), n = this.store.ruta().at(-1);
@@ -161,6 +167,11 @@ export class EditorComponent {
     const pos = this.crear()?.pos;
     this.crear.set(null);
     void this.store.crear({ tipo: e.tipo, nombre: e.nombre, descripcion: null, parentId: this.store.nivel(), props: e.props }, pos);
+  }
+
+  async agregarDelCatalogo(piezaId: string) {
+    this.catalogo.set(false);
+    await this.store.usarExistente(piezaId);
   }
 
   conectar(c: Conexion) { void this.store.conectar(c.origen, c.destino); }

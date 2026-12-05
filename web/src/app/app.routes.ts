@@ -15,7 +15,7 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', component: InicioComponent },
       { path: 'disenos/:id', loadComponent: () => import('./editor/editor.component').then(m => m.EditorComponent) },
       { path: 'disenos/:id/actualizar', loadComponent: () => import('./actualizar/actualizar.component').then(m => m.ActualizarComponent) },
-      { path: 'catalogo', component: PendienteComponent, data: { titulo: 'Catálogo' } },
+      { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
       { path: 'perfil', component: PendienteComponent, data: { titulo: 'Perfil' } },
       { path: 'admin', component: PendienteComponent, data: { titulo: 'Administración' } },
     ],
