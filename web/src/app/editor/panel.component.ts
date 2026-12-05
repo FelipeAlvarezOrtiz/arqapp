@@ -48,7 +48,7 @@ type Props = Record<string, unknown>;
           <select [disabled]="ro" (change)="cambiarEstado(c, valor($event))">
             @for (e of heredado; track e) { <option [value]="e" [selected]="e === c.estadoCambio">{{ e }}</option> }
           </select>
-        } @else { <select disabled><option>Nuevo</option></select> }
+        } @else { <select disabled><option>{{ c.estadoCambio }}</option></select> }
       </label>
       @for (f of campos(); track f.clave) {
         <label><span [class.req]="f.obligatorio">{{ f.etiqueta }}</span>
@@ -125,7 +125,7 @@ type Props = Record<string, unknown>;
             <select [disabled]="ro" (change)="store.editarRelacion(r, { estadoCambio: $any(valor($event)) })">
               @for (e of heredado; track e) { <option [value]="e" [selected]="e === r.estadoCambio">{{ e }}</option> }
             </select>
-          } @else { <select disabled><option>Nuevo</option></select> }
+          } @else { <select disabled><option>{{ r.estadoCambio }}</option></select> }
         </label>
         @if (!ro) { <button class="btn danger" type="button" (click)="store.borrarRelacion(r.id)">Eliminar relación</button> }
       } @else {

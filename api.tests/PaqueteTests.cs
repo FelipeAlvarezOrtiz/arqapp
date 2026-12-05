@@ -23,9 +23,9 @@ public sealed class PaqueteTests(PostgresFixture pg) : IAsyncLifetime
     public Task DisposeAsync() => _e.DisposeAsync();
 
     /// Ruta dentro del zip → contenido.
-    private async Task<(HttpResponseMessage R, Dictionary<string, string> Zip)> Descargar(Guid deploy)
+    private async Task<(HttpResponseMessage R, Dictionary<string, string> Zip)> Descargar(Guid deploy, ApiFactory? f = null)
     {
-        var c = await _e.F.ClienteComo(Roles.Lector);
+        var c = await (f ?? _e.F).ClienteComo(Roles.Lector);
         var r = await c.GetAsync($"/api/deploys/{deploy}/paquete");
         if (r.StatusCode != HttpStatusCode.OK) return (r, []);
         using var zip = new ZipArchive(await r.Content.ReadAsStreamAsync());
@@ -138,10 +138,13 @@ public sealed class PaqueteTests(PostgresFixture pg) : IAsyncLifetime
     [Fact]
     public async Task Paquete_OpenApiValido()
     {
-        var r = await _e.F.Request().GetRequiredService<CargarSemilla.Handler>().Handle(default);
+        // La semilla solo siembra en una base sin usuarios, y el Escenario ya creó los suyos: va en una base propia.
+        using var f = new ApiFactory(pg);
+        var r = await f.Request().GetRequiredService<CargarSemilla.Handler>().Handle(default);
         Assert.True(r.IsSuccess, r.Error);
         List<Guid> deploys;
-        using (var db = _e.F.NuevoDb(_e.Editor))
+        using (var db0 = f.NuevoDb())
+        using (var db = f.NuevoDb(db0.Users.Single(u => u.Email == "ana@andina.demo").Id))
         {
             // El paquete se pide desde Aprobado: los que no lo están se dejan así directo en la base.
             foreach (var d in await db.Deploys.Where(d => d.Estado == EstadoDeploy.Borrador || d.Estado == EstadoDeploy.EnRevision).ToListAsync())
@@ -153,7 +156,7 @@ public sealed class PaqueteTests(PostgresFixture pg) : IAsyncLifetime
         var contratos = 0;
         foreach (var d in deploys)
         {
-            var (resp, zip) = await Descargar(d);
+            var (resp, zip) = await Descargar(d, f);
             Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
             foreach (var (ruta, yaml) in zip.Where(kv => kv.Key.EndsWith("/openapi.yaml")))
             {

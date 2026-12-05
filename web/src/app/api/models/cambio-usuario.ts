@@ -3,5 +3,7 @@
 
 export interface CambioUsuario {
   bloqueado: (boolean | null);
+  nombre?: (string | null);
+  password?: (string | null);
   rol: (string | null);
 }

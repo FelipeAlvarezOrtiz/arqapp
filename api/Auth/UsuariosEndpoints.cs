@@ -10,7 +10,8 @@ public record NuevoUsuario(string Email, string Nombre, string Password, string 
 public record UsuarioResumen(Guid Id, string Email, string Nombre, string Rol, bool Bloqueado);
 public record UsuarioCreado(Guid Id);
 public record Persona(Guid Id, string Nombre);
-public record CambioUsuario(string? Rol, bool? Bloqueado);
+/// Password: el Administrador fija una nueva (reseteo); pasa por los mismos validadores que al crear la cuenta.
+public record CambioUsuario(string? Rol, bool? Bloqueado, string? Nombre = null, string? Password = null);
 
 public static class UsuariosEndpoints
 {
@@ -61,6 +62,8 @@ public static class UsuariosEndpoints
             var propio = yo.FindFirstValue(ClaimTypes.NameIdentifier) == id.ToString();
             if (propio && (c.Bloqueado == true || (c.Rol is not null && c.Rol != Roles.Administrador)))
                 return Results.Problem("Un Administrador no puede quitarse su propio rol ni bloquearse.", statusCode: StatusCodes.Status409Conflict);
+            if (c.Nombre is not null && c.Nombre.Trim() == "")
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["nombre"] = ["El nombre no puede quedar vacío."] });
 
             await using var tx = await db.Database.BeginTransactionAsync();
             if (c.Rol is not null)
@@ -77,6 +80,24 @@ public static class UsuariosEndpoints
             {
                 var l = await um.SetLockoutEndDateAsync(u, b ? DateTimeOffset.MaxValue : null);
                 if (!l.Succeeded) return Results.ValidationProblem(l.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
+            }
+            if (c.Nombre is not null)
+            {
+                u.Nombre = c.Nombre.Trim();
+                var n = await um.UpdateAsync(u);
+                if (!n.Succeeded) return Results.ValidationProblem(n.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
+            }
+            if (c.Password is not null)
+            {
+                // Se valida antes de quitar la actual, para no dejar la cuenta sin contraseña.
+                foreach (var v in um.PasswordValidators)
+                {
+                    var val = await v.ValidateAsync(um, u, c.Password);
+                    if (!val.Succeeded) return Results.ValidationProblem(val.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
+                }
+                var q = await um.RemovePasswordAsync(u);
+                var a = q.Succeeded ? await um.AddPasswordAsync(u, c.Password) : q;
+                if (!a.Succeeded) return Results.ValidationProblem(a.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
             }
             await tx.CommitAsync();
             return Results.NoContent();
