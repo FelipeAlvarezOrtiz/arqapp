@@ -54,14 +54,8 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
 ## Deuda del MVP (sin orden; tomar según lo que pida la validación)
 
 - [ ] **Pruebas automáticas** para el MCP (`api/Mcp/`, `CargarLote`), el paquete (`api/Negocio/Paquete/`, con los casos del "Review Focus" del plan 5) y la interfaz. Es la deuda principal: dos pruebas estuvieron rotas desde el paso 19 sin que nadie lo notara. `CargarLote` ya tiene `api.tests/CargarLoteTests.cs` (2026-12-04); faltan las herramientas MCP en sí (tokens, `HerramientasEscritura`), el paquete y la interfaz.
-- [ ] **Brechas de la interfaz** listadas al final de `docs/superpowers/plans/2026-12-04-plan-4-angular.md`:
-  - flechas sin ruteo automático;
-  - caja UML genérica;
-  - fondo de las etiquetas en tema oscuro;
-  - selección tras Ctrl+K;
-  - tooltip nativo de disputa;
-  - Admin sin edición de nombre ni reseteo de contraseña;
-  - bundle inicial al límite del presupuesto.
+- [ ] **Brechas de la interfaz** listadas al final de `docs/superpowers/plans/2026-12-04-plan-4-angular.md`. Cerradas el 2026-12-04 y vistas en el navegador: ruteo de flechas (niveles de hasta 40 cajas), caja UML con cabecera «tipo», fondo de etiquetas en oscuro, Ctrl+K (y soltar desde la paleta) con la vista desplazada, tooltip de disputa y bundle inicial (333,9 kB). Queda:
+  - Admin sin edición de nombre ni reseteo de contraseña (falta también en la API).
 - [ ] **Tiempo real** para las disputas (hoy se consultan al abrir un diseño y al seleccionar una pieza).
 - [ ] **Detección de cambios incompatibles** en DTO de otros sistemas (hoy el paquete solo pide que los campos nuevos sean opcionales y nullables).
 - [ ] **Fusión de un `externo`** con la pieza real que representa.

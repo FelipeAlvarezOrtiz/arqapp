@@ -289,13 +289,13 @@ El spike responde **tres preguntas** (la cuarta, exportar, quedó fuera del MVP)
 
 ## Brechas conocidas al cerrar el plan 4 (implementado sin pruebas)
 
-- Sin ruteo automático de flechas (apagado por rendimiento, ADR 0013): pueden cruzar cajas.
-- La caja UML es la genérica de Syncfusion, sin la cabecera «tipo» del prototipo.
+- ~~Sin ruteo automático de flechas~~ Cerrada el 2026-12-04: ruteo encendido en niveles de hasta 40 cajas (ADR 0013).
+- ~~La caja UML es la genérica~~ Cerrada: cabecera «tipo» y un compartimento por atributos y métodos, como el prototipo.
 - Para conectar hay que pasar el mouse por el puerto antes de arrastrar.
-- El fondo de la etiqueta de flecha no se ve en tema oscuro.
-- Tras Ctrl+K, a veces el nodo nuevo no queda seleccionado.
-- El tooltip de disputa es el `title` nativo.
+- ~~El fondo de la etiqueta de flecha no se ve en tema oscuro~~ Cerrada: token `--etiqueta` (Syncfusion fija en 0 el borde de ese fondo).
+- ~~Tras Ctrl+K, a veces el nodo nuevo no queda seleccionado~~ Cerrada: sí quedaba seleccionado, pero fuera de la vista (Ctrl+K no recibía posición y `centro()`/`alSoltar()` tenían invertido el signo del desplazamiento).
+- ~~El tooltip de disputa es el `title` nativo~~ Cerrada: aviso propio al pasar el mouse; al seleccionar, el panel lo muestra.
 - Admin no edita nombre ni resetea contraseña (la API no lo ofrece).
 - `ListarProyectos.Abiertos` sigue con ese nombre; la UI para restaurar relaciones de un componente no existe.
-- Bundle inicial 498,5 kB con presupuesto de 500 kB.
+- ~~Bundle inicial 498,5 kB con presupuesto de 500 kB~~ Cerrada: 333,9 kB, al mover `registerLicense` de `main.ts` a `DiagramaComponent`.
 - Las pantallas de los pasos 25–27 no se recorrieron en el navegador.

@@ -12,6 +12,8 @@
   --muted: light-dark(#5A6478, #9AA4B8);
   --line: light-dark(#D5DBE5, #2A3446);
   --dots: light-dark(#C9D1DE, #2A3446);
+  /* Fondo de la etiqueta de una flecha: en oscuro, surface casi no se distingue del lienzo. */
+  --etiqueta: light-dark(#FFFFFF, #2A3446);
   --accent: light-dark(#2E56D6, #7C9BFF);
   --accentbg: light-dark(#E6ECFF, #1E2A4D);
   --new: light-dark(#17804F, #4ADE80);

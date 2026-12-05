@@ -19,13 +19,14 @@ Decisión: **se usa Syncfusion.** No hace falta maxGraph.
 ## Rodeos
 
 - **Line routing apagado por defecto** (no incluir `DiagramConstraints.LineRouting` ni `LineRoutingService` en el editor, o activarlo solo en niveles pequeños y como opción). Las flechas se dibujan ortogonales sin esquivar cajas y la persona ajusta segmentos a mano.
+  - *Actualización 2026-12-04:* se activa en niveles de hasta 40 cajas (`MAX_RUTEO`); 40 cajas y 75 flechas se reconstruyen en ~300 ms. Los conectores necesitan `ConnectorConstraints.InheritLineRouting`.
 - **La plantilla no se re-renderiza** si se muta `addInfo` de un nodo existente (al agregar un endpoint, el puerto aparece pero la fila no). Para cambiar el contenido de un nodo, hay que borrarlo y volver a agregarlo (`remove` + `add`), o reconstruir el nivel. El traductor ya reconstruye el nivel entero, así que es natural.
 - Sin `registerLicense`, se muestra el aviso de prueba (aceptado en CI y en desarrollo; ADR 0011).
 - Con muchos conectores, `fitToPage()` deja las cajas pequeñas: el editor debe guardar y restaurar su propia vista por nivel.
 
 ## API de Angular verificada (la que usan las tareas 5 y 6)
 
-- Importaciones: todo sale de `@syncfusion/ej2-angular-diagrams` (reexporta `@syncfusion/ej2-diagrams`). **Ese es el único paquete de Syncfusion que se importa, y solo desde `DiagramaComponent`.** `registerLicense` viene de `@syncfusion/ej2-base` y se llama en `main.ts`.
+- Importaciones: todo sale de `@syncfusion/ej2-angular-diagrams` (reexporta `@syncfusion/ej2-diagrams`). **Ese es el único paquete de Syncfusion que se importa, y solo desde `DiagramaComponent`.** `registerLicense` viene de `@syncfusion/ej2-base` y se llama en `DiagramaComponent` al cargar el módulo (en `main.ts` metía ~165 kB de Syncfusion en el bundle inicial; cambiado el 2026-12-04).
 - Componente standalone: `DiagramModule` (o `DiagramComponent`), selector `<ejs-diagram>`; servicios como `providers` del componente: `ConnectorEditingService`, `UndoRedoService`, `SnappingService`, `LineRoutingService`.
 - Plantilla de nodo: `<ng-template #nodeTemplate let-data>` (`data` es el nodo: `data.width`, `data.height`, `data.addInfo`).
 - Nodos: `NodeModel { id, offsetX, offsetY, width, height, shape: { type: 'HTML' }, addInfo, ports }`. Puertos: `PointPortModel { id, offset, visibility: PortVisibility.Visible, shape, width, height, style, constraints: PortConstraints.Default }`.

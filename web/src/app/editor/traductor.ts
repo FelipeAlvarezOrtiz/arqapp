@@ -13,6 +13,8 @@ export interface NodoVista {
   estado: Estado; color: string; ancho: number; alto: number;
   filas: FilaVista[]; lineas: Linea[]; contenedor: boolean; hijos: number;
   ajeno?: string; disputa?: string; pendientes: [number, number];
+  /// Solo en forma UML: compartimentos bajo la cabecera «tipo» (atributos, métodos y lo demás).
+  secciones?: Linea[][];
 }
 export interface FlechaVista {
   id: string; origen: string; destino: string; puertoOrigen?: string;
@@ -26,7 +28,7 @@ const ASYNC = new Set(['publica', 'consume', 'correo']);
 export const DBO = new Set(['tabla', 'vista', 'procedure', 'function', 'package', 'dbjob', 'secuencia', 'trigger']);
 
 // Medidas de la plantilla HTML (diagrama.component.ts usa las mismas alturas por línea).
-export const MEDIDAS = { pad: 24, cab: 18, nombre: 22, linea: 18, fila: 20, filasPad: 6, entrar: 30 };
+export const MEDIDAS = { pad: 24, cab: 18, nombre: 22, linea: 18, fila: 20, filasPad: 6, entrar: 30, umlCab: 55, umlSec: 13, umlEntrar: 40 };
 const ANCHO: Record<Forma, number> = { box: 250, tbl: 220, uml: 230, ep: 270 };
 
 type Props = Record<string, unknown>;
@@ -155,10 +157,13 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
       ls.push(...cols.slice(0, 8).map(x => ({ texto: x, clase: 'mono' as const })));
       if (cols.length > 8) ls.push({ texto: `y ${cols.length - 8} más`, clase: 'note' });
     }
-    if (forma === 'uml') {
-      const at = lineas(props['atributos']), me = lineas(props['metodos']);
-      ls.push(...at.map(x => ({ texto: x, clase: 'mono' as const })), ...me.map(x => ({ texto: '+ ' + x, clase: 'mono' as const })));
-    }
+    // Como el prototipo: un compartimento por campo que el tipo tenga, con aviso si está vacío.
+    const secciones = forma !== 'uml' ? undefined : camposDe(cat, c.tipo, props).filter(f => f.clave === 'atributos' || f.clave === 'metodos').map((f): Linea[] => {
+      const xs = lineas(props[f.clave]);
+      return xs.length
+        ? xs.map(x => ({ texto: (f.clave === 'metodos' ? '+ ' : '') + x, clase: 'mono' as const }))
+        : [{ texto: 'sin ' + f.etiqueta.toLowerCase().replace(/ \(.*\)/, ''), clase: 'note' as const }];
+    });
     if (ks.length) {
       if (c.tipo === 'api' || c.tipo === 'gateway') {
         filas = ks.filter(k => k.tipo === 'endpoint' || k.tipo === 'ruta').slice(0, 8)
@@ -171,13 +176,14 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
       }
     }
     if (nivel !== null) ls.push(...externos(c.id));
+    if (secciones && ls.length) secciones.push(ls.splice(0));
 
     const contenedor = esContenedor(cat, c.tipo);
     const descripcion = c.descripcion ?? '';
     const M = MEDIDAS;
     const antesDeFilas = M.pad / 2 + M.cab + M.nombre + (descripcion ? M.linea : 0);
     filas.forEach((f, i) => (f.y = antesDeFilas + M.filasPad + i * M.fila + M.fila / 2));
-    const alto = M.pad + M.cab + M.nombre + (descripcion ? M.linea : 0) + (filas.length ? M.filasPad + filas.length * M.fila : 0)
+    const alto = secciones ? M.umlCab + secciones.reduce((a, x) => a + M.umlSec + x.length * M.linea, 0) + (contenedor ? M.umlEntrar : 0) : M.pad + M.cab + M.nombre + (descripcion ? M.linea : 0) + (filas.length ? M.filasPad + filas.length * M.fila : 0)
       + ls.length * M.linea + (contenedor ? M.entrar : 0);
 
     const obligatorios = camposDe(cat, c.tipo, props).filter(f => f.obligatorio).length + 1;
@@ -190,7 +196,7 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
       filas, lineas: ls, contenedor, hijos: ks.length,
       ajeno: c.proyectoDueno.id !== diseno.deploy.proyectoId ? c.proyectoDueno.nombre : undefined,
       disputa: disputa ? textoDisputa(disputa) : undefined,
-      pendientes: [obligatorios - faltan, obligatorios],
+      pendientes: [obligatorios - faltan, obligatorios], secciones,
     };
   }
 

@@ -2,9 +2,11 @@
 import { Component, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
-  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, ISelectionChangeEventArgs, NodeConstraints,
-  NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
+  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, LineRoutingService,
+  NodeConstraints, NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
 } from '@syncfusion/ej2-angular-diagrams';
+import { registerLicense } from '@syncfusion/ej2-base';
+import { LICENCIA } from '../licencia.generated';
 import { Posiciones } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
 
@@ -13,14 +15,19 @@ export interface Conexion { origen: string; destino: string }
 const aDiagrama = (id: string) => (id.startsWith('f_') ? id : 'n_' + id);
 const deDiagrama = (id: string) => (id.startsWith('n_') ? id.slice(2) : id);
 interface Vista { x: number; y: number; z: number }
+// Aquí y no en main.ts: así Syncfusion queda fuera del bundle inicial y solo baja con el editor.
+if (LICENCIA) registerLicense(LICENCIA);
+// shortcut: el ruteo que esquiva cajas tarda ~1,4 s con 80 nodos (ADR 0013); sobre este tope se apaga. Subirlo si Syncfusion mejora.
+const MAX_RUTEO = 40;
 
 @Component({
   selector: 'app-diagrama',
   imports: [DiagramComponent],
+  providers: [LineRoutingService],
   host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)' },
   styles: `
     :host { position: relative; display: block; height: 100%; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 20px 20px; }
-    .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; }
+    .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; user-select: none; }
     .ro .nodo { cursor: pointer; }
     .nodo.disputa { box-shadow: 0 0 0 3px var(--color-disputa), 0 0 16px 2px var(--color-disputa); }
     .nodo.inc { border-style: dashed; border-color: var(--muted); }
@@ -44,6 +51,12 @@ interface Vista { x: number; y: number; z: number }
     .fila.st-baja { background: var(--delbg); color: var(--del); text-decoration: line-through; }
     .m { font-weight: 600; color: var(--accent); margin-right: 6px; }
     .m.GET { color: var(--new); } .m.DELETE { color: var(--del); }
+    .nodo.f-uml { padding: 0; }
+    .uh { padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--line); }
+    .uh small { display: block; height: 16px; font-size: 11px; line-height: 16px; color: var(--muted); }
+    .us { padding: 6px 12px; border-bottom: 1px solid var(--line); }
+    .f-uml .ent { margin: 8px 12px 10px; }
+    .tip { position: absolute; transform: translate(-50%, calc(-100% - 8px)); max-width: 320px; padding: 6px 10px; border-radius: 6px; background: var(--ink); color: var(--surface); font-size: 12px; line-height: 1.4; pointer-events: none; z-index: 3; }
     .ent { margin-top: 8px; height: 22px; line-height: 20px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); color: var(--accent); white-space: nowrap; overflow: hidden; }
     .zoom { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 4px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 4px; z-index: 2; }
     .zoom button { min-width: 40px; min-height: 36px; border: 0; border-radius: 6px; background: none; font-size: 14px; }
@@ -58,10 +71,17 @@ interface Vista { x: number; y: number; z: number }
       [constraints]="restricciones" [tool]="herramientas" [snapSettings]="{ constraints: sinGrilla }"
       [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: seleccionSinTiradores }"
       (created)="listo.set(true)" (selectionChange)="alSeleccionar($event)" (doubleClick)="alDobleClic($event)"
-      (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()">
+      (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()"
+      (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)">
       <ng-template #nodeTemplate let-data>
         @let n = data.addInfo;
-        <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'" [class.disputa]="!!n.disputa" [attr.title]="n.disputa ?? null">
+        <div class="nodo f-{{ n.forma }} st-{{ n.estado }}" [class.inc]="n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja'" [class.disputa]="!!n.disputa">
+          @if (n.secciones) {
+            <div class="uh"><small>«{{ n.etiquetaTipo.toLowerCase() }}»@if (n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja') { · {{ n.pendientes[0] }}/{{ n.pendientes[1] }}}</small><div class="nn mono">{{ n.nombre }}</div></div>
+            @for (sec of n.secciones; track $index) {
+              <div class="us">@for (l of sec; track $index) { <div class="ln {{ l.clase ?? '' }}">{{ l.texto }}</div> }</div>
+            }
+          } @else {
           <div class="nh">
             <span class="dot" [style.background]="n.color"></span>{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
             @if (n.ajeno) { <span class="ajeno">de {{ n.ajeno }}</span> }
@@ -75,10 +95,12 @@ interface Vista { x: number; y: number; z: number }
             </div>
           }
           @for (l of n.lineas; track $index) { <div class="ln {{ l.clase ?? '' }}">{{ l.texto }}</div> }
+          }
           @if (n.contenedor) { <div class="ent">Entrar · {{ n.hijos }} {{ n.hijos === 1 ? 'elemento' : 'elementos' }} (doble clic)</div> }
         </div>
       </ng-template>
     </ejs-diagram>
+    @if (tip(); as t) { <div class="tip" role="tooltip" [style.left.px]="t.x" [style.top.px]="t.y">{{ t.texto }}</div> }
     @if (mensajeVacio() && !nodos().length) { <div class="vacio">{{ mensajeVacio() }}</div> }
     <div class="hint">Arrastra el fondo para moverte · Ctrl + rueda para zoom · doble clic en una caja para entrar</div>
     <div class="zoom" role="group" aria-label="Zoom">
@@ -110,6 +132,8 @@ export class DiagramaComponent {
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   readonly listo = signal(false);
   readonly porcentaje = signal(100);
+  /// Aviso de disputa al pasar el mouse (en el panel también se ve, al seleccionar).
+  readonly tip = signal<{ texto: string; x: number; y: number } | null>(null);
 
   readonly restricciones = DiagramConstraints.Default & ~DiagramConstraints.UndoRedo;
   readonly herramientas = DiagramTools.SingleSelect | DiagramTools.ZoomPan;
@@ -138,7 +162,10 @@ export class DiagramaComponent {
     const d = this.d();
     const c = this.colores();
     this.construyendo = true;
+    this.tip.set(null);
     try {
+      // Ruteo antes de agregar: así cada flecha nace esquivando las cajas.
+      d.constraints = nodos.length <= MAX_RUTEO ? this.restricciones | DiagramConstraints.LineRouting : this.restricciones;
       d.clearSelection();
       d.clear();
       for (const n of nodos) d.add(this.nodo(n, pos[n.id] ?? { x: 0, y: 0 }, editable, c));
@@ -181,10 +208,11 @@ export class DiagramaComponent {
       style: { strokeColor: color, strokeWidth: 1.6, strokeDashArray: f.asincrona ? '6 5' : '' },
       targetDecorator: { shape: 'Arrow', width: 9, height: 9, style: { fill: color, strokeColor: color } },
       annotations: [{
-        content: f.etiqueta, constraints: AnnotationConstraints.ReadOnly,
-        style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['surface'], strokeColor: c['line'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
+        // Espacios duros: Syncfusion no da padding (ni borde) al fondo de la etiqueta.
+        content: ` ${f.etiqueta} `, constraints: AnnotationConstraints.ReadOnly,
+        style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['etiqueta'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
       }],
-      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents,
+      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents | ConnectorConstraints.InheritLineRouting,
     };
   }
 
@@ -193,7 +221,7 @@ export class DiagramaComponent {
     const el = document.createElement('span');
     this.host.appendChild(el);
     const out: Record<string, string> = {};
-    for (const t of ['ink', 'new', 'del', 'surface', 'line', 'accent']) { el.style.color = `var(--${t})`; out[t] = getComputedStyle(el).color; }
+    for (const t of ['ink', 'new', 'del', 'surface', 'accent', 'etiqueta']) { el.style.color = `var(--${t})`; out[t] = getComputedStyle(el).color; }
     el.remove();
     return out;
   }
@@ -212,6 +240,14 @@ export class DiagramaComponent {
     const x = e.newValue[0] as (NodeModel & ConnectorModel) | undefined;
     if (!x?.id) { this.seleccionar.emit(null); return; }
     this.seleccionar.emit({ tipo: 'sourceID' in x ? 'flecha' : 'nodo', id: deDiagrama(x.id) });
+  }
+
+  alEntrar(e: IMouseEventArgs) {
+    const n = e.actualObject as NodeModel | undefined;
+    const texto = (n?.addInfo as NodoVista | undefined)?.disputa;
+    if (!texto || n?.offsetX == null || n.offsetY == null) return;
+    const s = this.d().scrollSettings, z = s.currentZoom ?? 1;
+    this.tip.set({ texto, x: n.offsetX * z - (s.horizontalOffset ?? 0), y: (n.offsetY - (n.height ?? 0) / 2) * z - (s.verticalOffset ?? 0) });
   }
 
   alDobleClic(e: IDoubleClickEventArgs) {
@@ -256,13 +292,13 @@ export class DiagramaComponent {
     e.preventDefault();
     const r = this.host.getBoundingClientRect(), s = this.d().scrollSettings;
     const z = s.currentZoom ?? 1;
-    this.soltar.emit({ tipo, x: Math.round((e.clientX - r.left - (s.horizontalOffset ?? 0)) / z), y: Math.round((e.clientY - r.top - (s.verticalOffset ?? 0)) / z) });
+    this.soltar.emit({ tipo, x: Math.round((e.clientX - r.left + (s.horizontalOffset ?? 0)) / z), y: Math.round((e.clientY - r.top + (s.verticalOffset ?? 0)) / z) });
   }
 
-  /// Centro visible del lienzo en coordenadas del diagrama (para crear sin arrastrar).
+  /// Centro visible del lienzo en coordenadas del diagrama (para crear sin arrastrar). En pantalla = diagrama × zoom − offset.
   centro(): { x: number; y: number } {
     const s = this.d().scrollSettings, z = s.currentZoom ?? 1;
-    return { x: Math.round((this.host.clientWidth / 2 - (s.horizontalOffset ?? 0)) / z), y: Math.round((this.host.clientHeight / 2 - (s.verticalOffset ?? 0)) / z) };
+    return { x: Math.round((this.host.clientWidth / 2 + (s.horizontalOffset ?? 0)) / z), y: Math.round((this.host.clientHeight / 2 + (s.verticalOffset ?? 0)) / z) };
   }
 
   zoom(f: number) { this.d().zoom(f); }
@@ -274,6 +310,7 @@ export class DiagramaComponent {
 
   alDesplazar() {
     const s = this.d().scrollSettings;
+    this.tip.set(null);
     this.porcentaje.set(Math.round((s.currentZoom ?? 1) * 100));
     clearTimeout(this.vistaT);
     const clave = this.claveActual;

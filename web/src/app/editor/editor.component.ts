@@ -164,7 +164,7 @@ export class EditorComponent {
 
   abrirCrear(tipo: string | null, pos?: Punto) {
     if (!this.store.editable()) return;
-    if (!pos && tipo) { const c = this.diagrama()?.centro(); if (c) pos = { x: c.x - 125 + Math.round(Math.random() * 60), y: c.y - 60 + Math.round(Math.random() * 60) }; }
+    if (!pos) { const c = this.diagrama()?.centro(); if (c) pos = { x: c.x - 125 + Math.round(Math.random() * 60), y: c.y - 60 + Math.round(Math.random() * 60) }; }
     this.crear.set({ tipo, pos });
   }
 
