@@ -51,6 +51,16 @@ const s = (v: unknown) => (v == null ? '' : String(v));
 const lineas = (v: unknown) => s(v).split('\n').map(x => x.trim()).filter(Boolean);
 export const estadoDe = (e: string): Estado => e.toLowerCase() as Estado;
 
+const VERBO = /^(GET|POST|PUT|PATCH|DELETE)\s+/i;
+/// Método y texto de un endpoint o una ruta. Manda el método de props; si el nombre ya empieza con un verbo
+/// (así los guarda la carga por MCP, y las rutas no tienen campo de método), se toma de ahí y no se repite en el texto.
+function conMetodo(tipo: string, nombre: string, props: Props): { metodo?: string; texto: string } {
+  const v = VERBO.exec(nombre), texto = v ? nombre.slice(v[0].length) : nombre;
+  if (tipo === 'endpoint') return { metodo: (s(props['method']) || v?.[1] || 'GET').toUpperCase(), texto };
+  if (tipo === 'ruta') return { metodo: v?.[1].toUpperCase(), texto };
+  return { texto: nombre };
+}
+
 export const nombreVisible = (c: ComponenteDto) => (c.tipo === 'endpoint' ? `${s(p(c)['method']) || 'GET'} ${c.nombre}` : c.nombre);
 
 /// Índice por id del diseño, para no recorrer la lista en cada consulta.
@@ -181,7 +191,7 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
     if (ks.length) {
       if (c.tipo === 'api' || c.tipo === 'gateway') {
         filas = ks.filter(k => k.tipo === 'endpoint' || k.tipo === 'ruta').slice(0, 8)
-          .map(k => ({ id: k.id, metodo: k.tipo === 'endpoint' ? s(p(k)['method']).toUpperCase() || 'GET' : undefined, texto: k.nombre, estado: estadoDe(k.estadoCambio), y: 0 }));
+          .map(k => ({ id: k.id, ...conMetodo(k.tipo, k.nombre, p(k)), estado: estadoDe(k.estadoCambio), y: 0 }));
         if (ks.length > filas.length) ls.push({ texto: `y ${ks.length - filas.length} elementos más`, clase: 'note' });
       } else {
         const cuenta = new Map<string, number>();
@@ -203,9 +213,10 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
     const obligatorios = camposDe(cat, c.tipo, props).filter(f => f.obligatorio).length + 1;
     const faltan = diseno.pendientes[c.id]?.length ?? 0;
     const disputa = disputas.find(d => d.componenteId === c.id);
+    const { metodo, texto } = conMetodo(c.tipo, c.nombre, props);
     return {
-      id: c.id, tipo: c.tipo, etiquetaTipo: t?.etiqueta ?? c.tipo, forma, nombre: c.nombre, descripcion,
-      clave: t?.campoClave ? s(props[t.campoClave]) : '', metodo: c.tipo === 'endpoint' ? s(props['method']).toUpperCase() || 'GET' : undefined,
+      id: c.id, tipo: c.tipo, etiquetaTipo: t?.etiqueta ?? c.tipo, forma, nombre: texto, descripcion,
+      clave: t?.campoClave ? s(props[t.campoClave]) : '', metodo,
       estado: estadoDe(c.estadoCambio), color: t?.color ?? '', ancho: ANCHO[forma], alto, icono: ICONOS[c.tipo],
       filas, lineas: ls, contenedor, hijos: ks.length,
       ajeno: c.proyectoDueno.id !== diseno.deploy.proyectoId ? c.proyectoDueno.nombre : undefined,
