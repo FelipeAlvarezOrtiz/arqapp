@@ -23,6 +23,12 @@
   --del: light-dark(#B4322C, #F87171);
   --color-disputa: light-dark(#E0A800, #FACC15);
   --delbg: light-dark(#FDECEA, #2E1515);
+  /* Métodos HTTP: colores propios, fijos en todos los temas (no siguen a --accent). */
+  --m-get: light-dark(#15803D, #4ADE80);
+  --m-post: light-dark(#1D4ED8, #93C5FD);
+  --m-put: light-dark(#A16207, #FACC15);
+  --m-patch: light-dark(#0369A1, #7DD3FC);
+  --m-delete: light-dark(#B91C1C, #F87171);
   /* Botón principal y franja de marca de la cabecera: el tema Andina los cambia. */
   --pri: var(--ink);
   --pri-ink: var(--surface);

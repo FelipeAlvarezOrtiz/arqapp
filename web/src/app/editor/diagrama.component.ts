@@ -55,8 +55,8 @@ import { TemaService } from '../core/tema.service';
     .fila.st-nuevo { background: var(--newbg); color: var(--new); }
     .fila.st-modificado { background: var(--modbg); }
     .fila.st-baja { background: var(--delbg); color: var(--del); text-decoration: line-through; }
-    .m { font-weight: 600; color: var(--accent); margin-right: 6px; }
-    .m.GET { color: var(--new); } .m.DELETE { color: var(--del); }
+    .m { font-weight: 600; color: var(--muted); margin-right: 6px; }
+    .m.GET { color: var(--m-get); } .m.POST { color: var(--m-post); } .m.PUT { color: var(--m-put); } .m.PATCH { color: var(--m-patch); } .m.DELETE { color: var(--m-delete); }
     .nodo.f-uml { padding: 0; }
     .uh { padding: 8px 12px; text-align: center; border-bottom: 1px solid var(--line); }
     .uh small { display: block; height: 16px; font-size: 11px; line-height: 16px; color: var(--muted); }

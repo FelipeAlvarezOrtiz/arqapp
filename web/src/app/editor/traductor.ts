@@ -181,7 +181,7 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
     if (ks.length) {
       if (c.tipo === 'api' || c.tipo === 'gateway') {
         filas = ks.filter(k => k.tipo === 'endpoint' || k.tipo === 'ruta').slice(0, 8)
-          .map(k => ({ id: k.id, metodo: k.tipo === 'endpoint' ? s(p(k)['method']) || 'GET' : undefined, texto: k.nombre, estado: estadoDe(k.estadoCambio), y: 0 }));
+          .map(k => ({ id: k.id, metodo: k.tipo === 'endpoint' ? s(p(k)['method']).toUpperCase() || 'GET' : undefined, texto: k.nombre, estado: estadoDe(k.estadoCambio), y: 0 }));
         if (ks.length > filas.length) ls.push({ texto: `y ${ks.length - filas.length} elementos más`, clase: 'note' });
       } else {
         const cuenta = new Map<string, number>();
@@ -205,7 +205,7 @@ export function traducir(diseno: DisenoDetalle, nivel: string | null, cat: Catal
     const disputa = disputas.find(d => d.componenteId === c.id);
     return {
       id: c.id, tipo: c.tipo, etiquetaTipo: t?.etiqueta ?? c.tipo, forma, nombre: c.nombre, descripcion,
-      clave: t?.campoClave ? s(props[t.campoClave]) : '', metodo: c.tipo === 'endpoint' ? s(props['method']) || 'GET' : undefined,
+      clave: t?.campoClave ? s(props[t.campoClave]) : '', metodo: c.tipo === 'endpoint' ? s(props['method']).toUpperCase() || 'GET' : undefined,
       estado: estadoDe(c.estadoCambio), color: t?.color ?? '', ancho: ANCHO[forma], alto, icono: ICONOS[c.tipo],
       filas, lineas: ls, contenedor, hijos: ks.length,
       ajeno: c.proyectoDueno.id !== diseno.deploy.proyectoId ? c.proyectoDueno.nombre : undefined,
