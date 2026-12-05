@@ -4,6 +4,10 @@ import { FlechaVista, NodoVista } from './traductor';
 
 export interface Punto { x: number; y: number }
 export type Posiciones = Record<string, Punto>;
+/// Lado de la caja donde se fija un extremo de flecha: arriba, abajo, izquierda o el puerto de la derecha.
+export type Lado = 't' | 'b' | 'l' | 'p';
+/// Por id de flecha del nivel: lado del origen (o) y del destino (d). Sin entrada, Syncfusion elige.
+export type Puertos = Record<string, { o?: Lado; d?: Lado }>;
 
 const MARGEN = 60, SEP_X = 80, SEP_Y = 80;
 

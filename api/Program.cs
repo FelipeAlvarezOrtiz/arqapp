@@ -130,7 +130,8 @@ app.MapPaquete();
 app.MapTokensMcp();
 app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
 // La SPA: cualquier ruta que no sea /api ni /mcp devuelve index.html (un /api inexistente sigue dando 404).
-app.MapFallbackToFile("/{**ruta:regex(^(?!api(/|$)|mcp(/|$)).*$)}", "index.html");
+// nonfile: sin él la ruta captura también main.js y compañía, y UseStaticFiles no los sirve.
+app.MapFallbackToFile("/{**ruta:nonfile:regex(^(?!api(/|$)|mcp(/|$)).*$)}", "index.html");
 
 app.Run();
 

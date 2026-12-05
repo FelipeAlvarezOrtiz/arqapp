@@ -90,6 +90,28 @@
           "obligatorio": true
         },
         {
+          "clave": "protocolo",
+          "etiqueta": "Tipo de API",
+          "control": "opcion",
+          "opciones": [
+            "REST",
+            "WCF (SOAP)",
+            "ASMX (SOAP)",
+            "gRPC"
+          ],
+          "obligatorio": false
+        },
+        {
+          "clave": "estilo",
+          "etiqueta": "Estilo",
+          "control": "opcion",
+          "opciones": [
+            "Controllers",
+            "Minimal API"
+          ],
+          "obligatorio": false
+        },
+        {
           "clave": "repo",
           "etiqueta": "Repo",
           "control": "texto",
@@ -122,6 +144,7 @@
           "opciones": [
             "EF Core",
             "Dapper",
+            "ODP.NET",
             "ADO.NET"
           ],
           "obligatorio": false

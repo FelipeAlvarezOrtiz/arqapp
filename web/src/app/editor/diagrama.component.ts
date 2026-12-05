@@ -2,12 +2,12 @@
 import { Component, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
-  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, LineRoutingService,
+  ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IEndChangeEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, LineRoutingService,
   NodeConstraints, NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
 } from '@syncfusion/ej2-angular-diagrams';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { LICENCIA } from '../licencia.generated';
-import { Posiciones } from './layout';
+import { Lado, Posiciones, Puertos } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
@@ -15,6 +15,8 @@ export interface Conexion { origen: string; destino: string }
 const aDiagrama = (id: string) => (id.startsWith('f_') ? id : 'n_' + id);
 const deDiagrama = (id: string) => (id.startsWith('n_') ? id.slice(2) : id);
 interface Vista { x: number; y: number; z: number }
+/// Puertos de lado (arriba, abajo, izquierda) donde se puede dejar el extremo de una flecha; 'p' es el de la derecha, que además dibuja.
+const LADOS: { lado: Lado; x: number; y: number }[] = [{ lado: 't', x: 0.5, y: 0 }, { lado: 'b', x: 0.5, y: 1 }, { lado: 'l', x: 0, y: 0.5 }];
 // Aquí y no en main.ts: así Syncfusion queda fuera del bundle inicial y solo baja con el editor.
 if (LICENCIA) registerLicense(LICENCIA);
 // shortcut: el ruteo que esquiva cajas tarda ~1,4 s con 80 nodos (ADR 0013); sobre este tope se apaga. Subirlo si Syncfusion mejora.
@@ -24,7 +26,8 @@ const MAX_RUTEO = 40;
   selector: 'app-diagrama',
   imports: [DiagramComponent],
   providers: [LineRoutingService],
-  host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)' },
+  // contextmenu: el lienzo no tiene menú propio y el del navegador solo estorba al editar.
+  host: { '(dragover)': '$event.preventDefault()', '(drop)': 'alSoltar($event)', '(contextmenu)': '$event.preventDefault()' },
   styles: `
     :host { position: relative; display: block; height: 100%; overflow: hidden; background-color: var(--bg); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 20px 20px; }
     .nodo { box-sizing: border-box; height: 100%; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/18px Geist, system-ui, sans-serif; color: var(--ink); box-shadow: 0 1px 0 var(--line); cursor: move; user-select: none; }
@@ -37,6 +40,7 @@ const MAX_RUTEO = 40;
     .nodo.st-baja .nn { text-decoration: line-through; }
     .nh { height: 18px; display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; overflow: hidden; }
     .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+    .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
     .cmp, .ajeno { font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
     .cmp { margin-left: auto; }
     .ajeno { color: var(--accent); background: var(--accentbg); border-color: transparent; }
@@ -69,7 +73,8 @@ const MAX_RUTEO = 40;
   template: `
     <ejs-diagram #d width="100%" height="100%" [class.ro]="!editable()"
       [constraints]="restricciones" [tool]="herramientas" [snapSettings]="{ constraints: sinGrilla }"
-      [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: seleccionSinTiradores }"
+      [pageSettings]="{ background: { color: 'transparent' } }" [scrollSettings]="{ scrollLimit: 'Infinity' }" [selectedItems]="{ constraints: editable() ? seleccionConExtremos : seleccionSinTiradores }"
+      [getConnectorDefaults]="conectorEnDibujo" (sourcePointChange)="alMoverExtremo($event, 'o')" (targetPointChange)="alMoverExtremo($event, 'd')"
       (created)="listo.set(true)" (selectionChange)="alSeleccionar($event)" (doubleClick)="alDobleClic($event)"
       (positionChange)="alMover($event)" (collectionChange)="alCambiarColeccion($event)" (scrollChange)="alDesplazar()"
       (mouseEnter)="alEntrar($event)" (mouseLeave)="tip.set(null)">
@@ -83,7 +88,7 @@ const MAX_RUTEO = 40;
             }
           } @else {
           <div class="nh">
-            <span class="dot" [style.background]="n.color"></span>{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
+            @if (n.icono) { <svg class="ico" viewBox="0 0 16 16" aria-hidden="true" [style.color]="n.color"><path [attr.d]="n.icono" /></svg> } @else { <span class="dot" [style.background]="n.color"></span> }{{ n.etiquetaTipo }}{{ n.clave ? ' · ' + n.clave : '' }}
             @if (n.ajeno) { <span class="ajeno">de {{ n.ajeno }}</span> }
             @if (n.pendientes[0] < n.pendientes[1] && n.estado !== 'baja') { <span class="cmp">{{ n.pendientes[0] }}/{{ n.pendientes[1] }}</span> }
           </div>
@@ -120,11 +125,15 @@ export class DiagramaComponent {
   readonly claveVista = input.required<string>();
   readonly seleccionado = input<string | null>(null);
   readonly mensajeVacio = input('');
+  /// Lado elegido para cada extremo de flecha en este nivel (vista.layout.puertos).
+  readonly puertos = input<Puertos>({});
 
   readonly seleccionar = output<{ tipo: 'nodo' | 'flecha'; id: string } | null>();
   readonly entrar = output<string>();
   readonly movido = output<Posiciones>();
   readonly conectar = output<Conexion>();
+  /// El extremo de una flecha se dejó en otro lado de la misma caja.
+  readonly moverExtremo = output<{ flecha: string; extremo: 'o' | 'd'; lado: Lado }>();
   /// Un tipo de la paleta soltado sobre el lienzo, en coordenadas del diagrama.
   readonly soltar = output<{ tipo: string; x: number; y: number }>();
 
@@ -138,7 +147,8 @@ export class DiagramaComponent {
   readonly restricciones = DiagramConstraints.Default & ~DiagramConstraints.UndoRedo;
   readonly herramientas = DiagramTools.SingleSelect | DiagramTools.ZoomPan;
   readonly sinGrilla = SnapConstraints.None;
-  readonly seleccionSinTiradores = SelectorConstraints.All & ~(SelectorConstraints.ResizeAll | SelectorConstraints.Rotate | SelectorConstraints.ConnectorSourceThumb | SelectorConstraints.ConnectorTargetThumb);
+  readonly seleccionConExtremos = SelectorConstraints.All & ~(SelectorConstraints.ResizeAll | SelectorConstraints.Rotate);
+  readonly seleccionSinTiradores = this.seleccionConExtremos & ~(SelectorConstraints.ConnectorSourceThumb | SelectorConstraints.ConnectorTargetThumb);
 
   private construyendo = false;
   private claveActual = '';
@@ -149,14 +159,17 @@ export class DiagramaComponent {
   constructor() {
     effect(() => {
       const nodos = this.nodos(), flechas = this.flechas(), editable = this.editable(), clave = this.claveVista();
+      this.puertos();
       if (!this.listo()) return;
-      untracked(() => this.construir(nodos, flechas, this.posiciones(), editable, clave));
+      untracked(() => this.reconstruir());
     });
     effect(() => {
       const id = this.seleccionado();
       if (this.listo()) untracked(() => this.marcar(id));
     });
   }
+
+  private reconstruir() { this.construir(this.nodos(), this.flechas(), this.posiciones(), this.editable(), this.claveVista()); }
 
   private construir(nodos: NodoVista[], flechas: FlechaVista[], pos: Posiciones, editable: boolean, clave: string) {
     const d = this.d();
@@ -169,7 +182,7 @@ export class DiagramaComponent {
       d.clearSelection();
       d.clear();
       for (const n of nodos) d.add(this.nodo(n, pos[n.id] ?? { x: 0, y: 0 }, editable, c));
-      for (const f of flechas) d.add(this.flecha(f, c));
+      for (const f of flechas) d.add(this.flecha(f, c, editable));
     } finally {
       this.construyendo = false;
     }
@@ -192,6 +205,12 @@ export class DiagramaComponent {
       visibility: editable ? PortVisibility.Visible : PortVisibility.Hidden, constraints: conectar,
       style: { fill: c['surface'], strokeColor: c['accent'], strokeWidth: 2 },
     });
+    // Solo aparecen al arrastrar el extremo de una flecha (o al pasar por encima), para no ensuciar la caja.
+    for (const l of LADOS) ports.push({
+      id: `${l.lado}_${n.id}`, offset: { x: l.x, y: l.y }, shape: 'Circle', width: 10, height: 10,
+      visibility: editable ? PortVisibility.Connect | PortVisibility.Hover : PortVisibility.Hidden, constraints: PortConstraints.Default,
+      style: { fill: c['surface'], strokeColor: c['accent'], strokeWidth: 2 },
+    });
     return {
       id: aDiagrama(n.id), width: n.ancho, height: n.alto, offsetX: p.x + n.ancho / 2, offsetY: p.y + n.alto / 2,
       shape: { type: 'HTML' }, addInfo: n as unknown as object, ports,
@@ -200,10 +219,12 @@ export class DiagramaComponent {
     };
   }
 
-  private flecha(f: FlechaVista, c: Record<string, string>): ConnectorModel {
+  private flecha(f: FlechaVista, c: Record<string, string>, editable: boolean): ConnectorModel {
+    const lados = this.puertos()[f.id] ?? {};
     const color = f.estado === 'nuevo' ? c['new'] : f.estado === 'baja' ? c['del'] : c['ink'];
     return {
-      id: f.id, sourceID: aDiagrama(f.origen), sourcePortID: f.puertoOrigen ? 'e_' + f.puertoOrigen : undefined, targetID: aDiagrama(f.destino),
+      id: f.id, sourceID: aDiagrama(f.origen), sourcePortID: lados.o ? `${lados.o}_${f.origen}` : f.puertoOrigen ? 'e_' + f.puertoOrigen : undefined,
+      targetID: aDiagrama(f.destino), targetPortID: lados.d ? `${lados.d}_${f.destino}` : undefined,
       type: 'Orthogonal', cornerRadius: 6,
       style: { strokeColor: color, strokeWidth: 1.6, strokeDashArray: f.asincrona ? '6 5' : '' },
       targetDecorator: { shape: 'Arrow', width: 9, height: 9, style: { fill: color, strokeColor: color } },
@@ -212,7 +233,8 @@ export class DiagramaComponent {
         content: ` ${f.etiqueta} `, constraints: AnnotationConstraints.ReadOnly,
         style: { fontSize: 12, fontFamily: 'Geist, system-ui, sans-serif', color: c['ink'], fill: c['etiqueta'], textWrapping: 'NoWrap', textDecoration: f.estado === 'baja' ? 'LineThrough' : 'None' },
       }],
-      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents | ConnectorConstraints.InheritLineRouting,
+      constraints: ConnectorConstraints.Select | ConnectorConstraints.PointerEvents | ConnectorConstraints.InheritLineRouting
+        | (editable ? ConnectorConstraints.DragSourceEnd | ConnectorConstraints.DragTargetEnd : 0),
     };
   }
 
@@ -284,6 +306,24 @@ export class DiagramaComponent {
     const destino = c.targetID && deDiagrama(c.targetID);
     setTimeout(() => { this.construyendo = true; try { this.d().remove(c); } finally { this.construyendo = false; } });
     if (origen && destino && origen !== destino) this.conectar.emit({ origen, destino });
+  }
+
+  /// La flecha que se dibuja desde un puerto nace negra por defecto (invisible en modo oscuro): se pinta con el acento.
+  readonly conectorEnDibujo = (obj: ConnectorModel): ConnectorModel => {
+    if (obj.id?.startsWith('f_')) return obj;
+    const c = this.colores()['accent'];
+    return { style: { strokeColor: c, strokeWidth: 1.6 }, targetDecorator: { shape: 'Arrow', style: { fill: c, strokeColor: c } } };
+  };
+
+  /// Extremo de flecha soltado: si quedó en un lado de la misma caja se guarda ese lado; si no (otra caja, el vacío),
+  /// se descarta. Siempre se redibuja desde el modelo: la flecha nunca cambia de origen ni de destino desde aquí.
+  alMoverExtremo(e: IEndChangeEventArgs, extremo: 'o' | 'd') {
+    if (e.state !== 'Completed' || !e.connector.id) return;
+    const f = this.flechas().find(x => x.id === e.connector.id);
+    const caja = f && (extremo === 'o' ? f.origen : f.destino);
+    const m = /^([tblp])_(.+)$/.exec(e.targetPort ?? '');
+    if (f && m && m[2] === caja) this.moverExtremo.emit({ flecha: f.id, extremo, lado: m[1] as Lado });
+    setTimeout(() => this.reconstruir());
   }
 
   alSoltar(e: DragEvent) {

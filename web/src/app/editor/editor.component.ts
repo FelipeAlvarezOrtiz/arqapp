@@ -1,5 +1,8 @@
 import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { Api } from '../api/api';
+import { apiProyectosGet } from '../api/fn/api/api-proyectos-get';
+import { ProyectoResumen } from '../api/models';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { MigasService } from '../core/migas.service';
 import { puedeEditar } from '../core/permisos';
@@ -27,6 +30,10 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
     .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
     .barra h1 { margin: 0; font-size: 16px; font-weight: 600; }
     .sp { flex: 1; }
+    .tg { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; }
+    /* shortcut: switch nativo solo en Safari; en Chrome/Firefox queda como checkbox. Sumar input-switch-polyfill si se quiere el slide en todos. */
+    .tg input { accent-color: var(--accent); margin: 0; }
+    .dep { font-weight: 600; font-size: 14px; min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
     .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 16px; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 14px; min-height: 52px; }
     .back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-weight: 500; margin-right: 6px; }
     .c { background: none; border: 0; padding: 6px 4px; color: var(--accent); font-size: 14px; }
@@ -39,17 +46,28 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
     @media (max-width: 900px) { .app { flex-wrap: wrap; overflow: auto; } }
     .mid { flex: 1; display: flex; flex-direction: column; min-height: 0; }
     app-diagrama { flex: 1; min-height: 0; }
+    .hallazgos { position: fixed; right: 16px; bottom: 16px; z-index: 30; width: min(420px, 92vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
+    .hcab { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+    .hall { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 13px; line-height: 1.4; }
+    .hall > :first-child { flex: 1; text-align: left; color: inherit; }
+    .hall .x { background: none; border: 0; color: inherit; font-size: 16px; line-height: 1; min-width: 24px; min-height: 24px; }
   `,
   template: `
     @if (store.error()) {
       <p class="error" role="alert" style="margin:16px">{{ store.error() }} <a routerLink="/">Volver al inicio</a></p>
     } @else if (store.diseno(); as d) {
       <div class="barra">
-        <span class="mono" style="font-weight:600">{{ d.deploy.codigo ?? 'Sin código' }}</span>
+        @if (versiones().length > 1) {
+          <select class="dep mono" aria-label="Cambiar de DEPLOY del proyecto" (change)="irA($any($event.target).value)">
+            @for (v of versiones(); track v.id) { <option [value]="v.id" [selected]="v.id === d.deploy.id">{{ v.texto }}</option> }
+          </select>
+        } @else { <span class="mono" style="font-weight:600">{{ d.deploy.codigo ?? 'Sin código' }}</span> }
         <h1>{{ d.deploy.nombre }}</h1>
         <span class="chip" [class]="d.deploy.estado">{{ estado(d.deploy.estado) }}</span>
         <span class="sp"></span>
+        <label class="tg"><input type="checkbox" switch [checked]="store.ocultarBaja()" (change)="store.ocultarBaja.set($any($event.target).checked)" /> Esconder borrados</label>
         <app-estado />
+        <button class="btn" type="button" title="Revisa datos mínimos y reglas (endpoints sin pasos, colas sin consumidor…). Solo informa: no bloquea." (click)="store.validar()">Validar arquitectura</button>
         <!-- aria-disabled y no disabled: sigue enfocable y el tooltip explica por qué no se puede -->
         <button class="btn" type="button" [attr.aria-disabled]="!conPaquete()"
           [title]="conPaquete() ? 'Descarga la especificación (README, tareas, OpenAPI y DDL) para que una IA la implemente' : 'Aprueba el diseño para generar el paquete'"
@@ -89,9 +107,9 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         @if (store.editable()) { <app-paleta (elegir)="abrirCrear($event)" /> }
         <div class="mid">
           <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [posiciones]="layout().posiciones"
-            [editable]="store.editable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()"
+            [editable]="store.editable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)"
-            (conectar)="conectar($event)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
+            (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
           <app-pendientes />
         </div>
         <app-panel />
@@ -110,11 +128,26 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       }
     } @else { <p class="empty" style="margin:16px">Cargando…</p> }
     @if (store.aviso()) { <div class="toast" role="status">{{ store.aviso() }}</div> }
+    @if (store.hallazgos().length) {
+      <section class="hallazgos" role="status" aria-label="Validación de arquitectura">
+        <div class="hcab"><b>Validación · {{ store.hallazgos().length }}</b><button class="link" type="button" (click)="store.hallazgos.set([])">Cerrar todas</button></div>
+        @for (h of store.hallazgos(); track $index) {
+          <div class="hall">
+            @if (h.componenteId; as cid) { <button class="link" type="button" title="Ir al componente" (click)="store.ir(cid)">{{ h.texto }}</button> }
+            @else { <span>{{ h.texto }}</span> }
+            <button class="x" type="button" aria-label="Cerrar" (click)="cerrarHallazgo($index)">×</button>
+          </div>
+        }
+      </section>
+    }
   `,
 })
 export class EditorComponent {
   readonly store = inject(DisenoStore);
   private readonly migas = inject(MigasService);
+  private readonly api = inject(Api);
+  private readonly router = inject(Router);
+  private readonly proyectos = signal<ProyectoResumen[]>([]);
   readonly id = input.required<string>();
 
   readonly estado = etiquetaEstado;
@@ -138,6 +171,15 @@ export class EditorComponent {
     return cat ? (n ? cat.tipos[n.tipo]?.hijos ?? [] : cat.raiz) : [];
   });
   private readonly diagrama = viewChild(DiagramaComponent);
+  /// DEPLOYs del proyecto para el selector: el vigente y los abiertos (lo que lista GET /api/proyectos).
+  readonly versiones = computed(() => {
+    const p = this.proyectos().find(x => x.id === this.store.diseno()?.deploy.proyectoId);
+    if (!p) return [];
+    return [
+      ...(p.vigente ? [{ id: p.vigente.id, texto: `${p.vigente.codigo ?? 'Sin código'} · vigente` }] : []),
+      ...p.abiertos.map(a => ({ id: a.id, texto: `${a.codigo ?? 'Sin código'} · ${etiquetaEstado(a.estado).toLowerCase()}` })),
+    ];
+  });
   /// Componentes cuya posición calculada ya se guardó en esta apertura (se guarda una sola vez).
   private readonly ordenados = new Set<string>();
 
@@ -147,6 +189,8 @@ export class EditorComponent {
     document.addEventListener('keydown', tecla, true);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', tecla, true));
     effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); }); });
+    // El estado de los DEPLOY cambia al aprobar o desplegar: se relee con cada diseño cargado.
+    effect(() => { if (this.store.diseno()?.deploy.estado) untracked(() => this.api.invoke(apiProyectosGet).then(ps => this.proyectos.set(ps), () => undefined)); });
     effect(() => { const s = this.store.seleccion(); if (s?.tipo === 'nodo') untracked(() => void this.store.cargarDisputas()); });
     effect(() => { const d = this.store.diseno(); this.migas.migas.set(d ? [d.deploy.codigo ?? d.deploy.nombre] : []); });
     effect(() => {
@@ -159,6 +203,10 @@ export class EditorComponent {
       void this.store.guardarPosiciones(nivel, Object.fromEntries(sinGuardar.map(id => [id, pos[id]])));
     });
   }
+
+  cerrarHallazgo(i: number) { this.store.hallazgos.update(hs => hs.filter((_, j) => j !== i)); }
+
+  irA(id: string) { void this.router.navigate(['/disenos', id]); }
 
   mover(p: Posiciones) { void this.store.guardarPosiciones(this.store.nivel(), p); }
 

@@ -33,6 +33,8 @@ export type { ApiDeploysIdGet$Params as ApiDeploysIdGet$Params } from './fn/api/
 export { apiDeploysIdGet as apiDeploysIdGet } from './fn/api/api-deploys-id-get';
 export type { ApiDeploysIdPatch$Params as ApiDeploysIdPatch$Params } from './fn/api/api-deploys-id-patch';
 export { apiDeploysIdPatch as apiDeploysIdPatch } from './fn/api/api-deploys-id-patch';
+export type { ApiDeploysIdValidacionGet$Params as ApiDeploysIdValidacionGet$Params } from './fn/api/api-deploys-id-validacion-get';
+export { apiDeploysIdValidacionGet as apiDeploysIdValidacionGet } from './fn/api/api-deploys-id-validacion-get';
 export type { ApiDeploysIdEstadoPost$Params as ApiDeploysIdEstadoPost$Params } from './fn/api/api-deploys-id-estado-post';
 export { apiDeploysIdEstadoPost as apiDeploysIdEstadoPost } from './fn/api/api-deploys-id-estado-post';
 export type { ApiDeploysIdDeshacerPost$Params as ApiDeploysIdDeshacerPost$Params } from './fn/api/api-deploys-id-deshacer-post';

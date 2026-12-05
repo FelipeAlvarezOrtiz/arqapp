@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using ArqApp.Catalogo;
 using ArqApp.Datos;
 using ArqApp.Negocio.Carga;
+using ArqApp.Negocio.Comun;
 
 namespace ArqApp.Negocio.Paquete;
 
@@ -79,6 +80,7 @@ public static class Tareas
         if (conDdl) sb.Append("\nEl DDL está en `ddl.sql`, junto a este archivo.\n");
 
         var cambios = m.Subarbol(cont.Id).Where(m.ConCambio).ToList();
+        var ctrl = Controllers.PorEndpoint(m.Comps, m.Rels);
         var criterios = new List<string>();
         var n = 0;
         foreach (var c in cambios)
@@ -86,6 +88,7 @@ public static class Tareas
             var accion = Accion(c.EstadoCambio);
             sb.Append($"\n## {++n}. {accion} {m.Cat.Etiqueta(c.Tipo).ToLowerInvariant()} `{Modelo.Titulo(c)}`\n\n");
             if (c.ParentId != cont.Id) sb.Append($"Dentro de `{m.PorId[c.ParentId!.Value].Nombre}`.\n\n");
+            if (ctrl.TryGetValue(c.Id, out var ct)) sb.Append($"Acción del controller `{ct.Nombre}`{(Props.Texto(ct.Props, "base") is { } b ? $" (ruta base `{b}`)" : "")}.\n\n");
             if (m.Ajena(c)) sb.Append($"> De {m.Dueno(c)}: cambio compatible (opcional y nullable).\n\n");
             if (!string.IsNullOrWhiteSpace(c.Descripcion)) sb.Append($"{c.Descripcion.Trim()}\n\n");
             switch (c.EstadoCambio)
