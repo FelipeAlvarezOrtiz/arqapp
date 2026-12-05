@@ -12,7 +12,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
-.btn.pri { background: var(--ink); color: var(--surface); border-color: var(--ink); font-weight: 600; }
+.btn.pri { background: var(--pri); color: var(--pri-ink); border-color: var(--pri); font-weight: 600; }
 .link { background: none; border: 0; color: var(--accent); padding: 6px 0; font-size: 13px; }
 .chip { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: var(--accentbg); color: var(--accent); white-space: nowrap; }
 .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }

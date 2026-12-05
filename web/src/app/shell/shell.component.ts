@@ -1,19 +1,22 @@
 import { Component, computed, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { esAdmin } from '../core/permisos';
 import { MigasService } from '../core/migas.service';
 import { SesionService } from '../core/sesion.service';
+import { TEMAS, TemaService } from '../core/tema.service';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink],
+  imports: [RouterOutlet, RouterLink, FormsModule],
   styles: `
     :host { display: flex; flex-direction: column; height: 100vh; }
-    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: var(--barra) top / 100% 3px no-repeat, var(--surface); border-bottom: 1px solid var(--line); }
     .marca { font-weight: 700; color: var(--ink); text-decoration: none; }
     .migas { display: flex; gap: 6px; font-size: 14px; color: var(--muted); }
     .sp { flex: 1; }
     header a:not(.marca) { color: var(--accent); text-decoration: none; font-size: 14px; }
+    .tema { min-height: 40px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 14px; }
     main { flex: 1; min-height: 0; overflow: auto; }
   `,
   template: `
@@ -23,6 +26,9 @@ import { SesionService } from '../core/sesion.service';
         @for (m of migas.migas(); track $index) { <span>/ {{ m }}</span> }
       </nav>
       <span class="sp"></span>
+      <select class="tema" aria-label="Tema" [ngModel]="tema.tema()" (ngModelChange)="tema.tema.set($event)">
+        @for (t of temas; track t[0]) { <option [value]="t[0]">{{ t[1] }}</option> }
+      </select>
       <a routerLink="/catalogo">Catálogo</a>
       @if (sesion.usuario(); as u) {
         <a routerLink="/perfil">Perfil</a>
@@ -37,6 +43,8 @@ import { SesionService } from '../core/sesion.service';
 export class ShellComponent {
   readonly sesion = inject(SesionService);
   readonly migas = inject(MigasService);
+  readonly tema = inject(TemaService);
+  readonly temas = Object.entries(TEMAS);
   readonly admin = computed(() => esAdmin(this.sesion.usuario()?.rol));
   private readonly router = inject(Router);
 

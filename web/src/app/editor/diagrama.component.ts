@@ -20,6 +20,7 @@ const LADOS: { lado: Lado; x: number; y: number }[] = [{ lado: 't', x: 0.5, y: 0
 // Aquí y no en main.ts: así Syncfusion queda fuera del bundle inicial y solo baja con el editor.
 if (LICENCIA) registerLicense(LICENCIA);
 
+import { TemaService } from '../core/tema.service';
 @Component({
   selector: 'app-diagrama',
   imports: [DiagramComponent],
@@ -140,6 +141,7 @@ export class DiagramaComponent {
 
   private readonly d = viewChild.required<DiagramComponent>('d');
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
+  private readonly tema = inject(TemaService);
   readonly listo = signal(false);
   readonly porcentaje = signal(100);
   /// Aviso de disputa al pasar el mouse (en el panel también se ve, al seleccionar).
@@ -162,6 +164,7 @@ export class DiagramaComponent {
     effect(() => {
       const nodos = this.nodos(), flechas = this.flechas(), editable = this.editable(), clave = this.claveVista();
       this.puertos();
+      this.tema.tema(); // los colores se leen al construir: cambiar de tema redibuja
       if (!this.listo()) return;
       untracked(() => this.reconstruir());
     });

@@ -23,6 +23,20 @@
   --del: light-dark(#B4322C, #F87171);
   --color-disputa: light-dark(#E0A800, #FACC15);
   --delbg: light-dark(#FDECEA, #2E1515);
+  /* Botón principal y franja de marca de la cabecera: el tema Andina los cambia. */
+  --pri: var(--ink);
+  --pri-ink: var(--surface);
+  --barra: none;
 }
 :root[data-theme=light] { color-scheme: light; }
 :root[data-theme=dark] { color-scheme: dark; }
+/* Branding Andina (skill branding-Andina): claro, con el verde corporativo #006729 como primario. #65A518 solo como acento. */
+:root[data-theme=andina] {
+  color-scheme: light;
+  --bg: #F4F6F5;
+  --accent: #006729;
+  --accentbg: #EAF4EC;
+  --pri: #006729;
+  --pri-ink: #FFFFFF;
+  --barra: linear-gradient(90deg, #006729, #65A518);
+}
