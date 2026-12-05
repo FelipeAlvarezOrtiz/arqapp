@@ -3,11 +3,11 @@ import { Component, ElementRef, effect, inject, input, output, signal, untracked
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
   ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IEndChangeEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, ConnectorEditingService, ISegmentChangeEventArgs, OrthogonalSegmentModel,
-  NodeConstraints, NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
+  LineRouting, NodeConstraints, NodeModel, PointPortModel, PortConstraints, PortVisibility, SelectorConstraints, SnapConstraints,
 } from '@syncfusion/ej2-angular-diagrams';
 import { registerLicense } from '@syncfusion/ej2-base';
 import { LICENCIA } from '../licencia.generated';
-import { Etiquetas, Lado, Posiciones, Puertos, Tramos } from './layout';
+import { Etiquetas, Lado, Posiciones, Puertos, Tramos, separar } from './layout';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
@@ -67,6 +67,7 @@ import { TemaService } from '../core/tema.service';
     .zoom span { min-width: 52px; text-align: center; font-size: 13px; color: var(--muted); }
     .hint { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; z-index: 2; }
     .vacio { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 420px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 20px 24px; pointer-events: none; z-index: 1; }
+    .ordenando { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); z-index: 4; }
     @media (max-width: 700px) { .hint { display: none; } }
   `,
   template: `
@@ -112,7 +113,9 @@ import { TemaService } from '../core/tema.service';
       <span>{{ porcentaje() }}%</span>
       <button type="button" aria-label="Acercar" (click)="zoom(1.2)">+</button>
       <button type="button" (click)="encuadrar()">Encuadrar</button>
+      @if (ordenable() && flechas().length) { <button type="button" (click)="ordenar()" [disabled]="ordenando()" title="Separa las cajas encimadas y recalcula las flechas para que ninguna pase por encima de una caja">Ordenar</button> }
     </div>
+    @if (ordenando()) { <div class="ordenando" role="status" aria-label="Ordenando flechas"><span class="spinner"></span></div> }
   `,
 })
 export class DiagramaComponent {
@@ -149,6 +152,7 @@ export class DiagramaComponent {
   private readonly tema = inject(TemaService);
   readonly listo = signal(false);
   readonly porcentaje = signal(100);
+  readonly ordenando = signal(false);
   /// Aviso de disputa al pasar el mouse (en el panel también se ve, al seleccionar).
   readonly tip = signal<{ texto: string; x: number; y: number } | null>(null);
 
@@ -373,6 +377,9 @@ export class DiagramaComponent {
   /// se descarta. Siempre se redibuja desde el modelo: la flecha nunca cambia de origen ni de destino desde aquí.
   alMoverExtremo(e: IEndChangeEventArgs, extremo: 'o' | 'd') {
     if (e.state !== 'Completed' || !e.connector.id) return;
+    // Al arrastrar una caja seleccionada Syncfusion avisa también el cambio de extremo de sus flechas: solo cuenta si la
+    // flecha es la seleccionada (sus extremos solo se arrastran así). Si no, el redibujo deshacía el arrastre de la caja.
+    if (!this.d().selectedItems.connectors?.some(c => c.id === e.connector.id)) return;
     const f = this.flechas().find(x => x.id === e.connector.id);
     const caja = f && (extremo === 'o' ? f.origen : f.destino);
     const m = /^([tblp])_(.+)$/.exec(e.targetPort ?? '');
@@ -396,6 +403,50 @@ export class DiagramaComponent {
   }
 
   zoom(f: number) { this.d().zoom(f); }
+
+  /// Separa las cajas encimadas (lo mínimo), re-traza todas las flechas esquivando las cajas y centra sus etiquetas; lo guarda todo.
+  /// Se llama al enrutador a mano, una vez: dejar LineRouting activo en el diagrama cambiaría cómo se mueven las flechas.
+  async ordenar() {
+    if (this.ordenando() || !this.ordenable()) return;
+    this.ordenando.set(true);
+    // El enrutado es síncrono y bloquea: se deja pintar el spinner antes de empezar.
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+    const inicio = performance.now();
+    try {
+      const d = this.d(), lr = new LineRouting(), t: Tramos = {}, et: Etiquetas = {};
+      // Posiciones tal como están en el lienzo (puede haber movimientos aún sin guardar).
+      const actual: Posiciones = {};
+      for (const n of d.nodes) if (n.id && n.offsetX != null && n.offsetY != null) actual[deDiagrama(n.id)] = { x: Math.round(n.offsetX - (n.width ?? 0) / 2), y: Math.round(n.offsetY - (n.height ?? 0) / 2) };
+      const movidas = separar(this.nodos(), actual);
+      for (const [id, q] of Object.entries(movidas)) {
+        const n = d.getObject(aDiagrama(id)) as NodeModel | undefined;
+        if (n) { n.offsetX = q.x + (n.width ?? 0) / 2; n.offsetY = q.y + (n.height ?? 0) / 2; }
+      }
+      if (Object.keys(movidas).length) d.dataBind();
+      // Se guarda todo lo que difiere de lo guardado (incluye un arrastre recién hecho, cuyo guardado diferido se cancela).
+      clearTimeout(this.moverT);
+      this.pendientesMover = {};
+      const guardadas = this.posiciones(), cambios: Posiciones = {};
+      for (const [id, q] of Object.entries({ ...actual, ...movidas })) if (q.x !== guardadas[id]?.x || q.y !== guardadas[id]?.y) cambios[id] = q;
+      if (Object.keys(cambios).length) this.movido.emit(cambios);
+      for (const c of d.connectors) {
+        if (!c.id) continue;
+        lr.renderVirtualRegion(d, true);
+        // El 4.º argumento fuerza el enrutado aunque el diagrama no tenga LineRouting en sus restricciones.
+        lr.refreshConnectorSegments(d, c as never, true, true);
+        t[c.id] = this.tramosDe(c);
+        // Orden general: la etiqueta vuelve al centro de su flecha.
+        const a = c.annotations?.[0];
+        if (a) { a.offset = 0.5; a.margin = { left: 0, top: 0 }; et[c.id] = { offset: 0.5, x: 0, y: 0 }; }
+      }
+      d.dataBind();
+      if (Object.keys(t).length) this.tramosMovidos.emit(t);
+      if (Object.keys(et).length) this.etiquetasMovidas.emit(et);
+    } finally {
+      // Mínimo visible para que el spinner no sea un parpadeo.
+      setTimeout(() => this.ordenando.set(false), Math.max(0, 350 - (performance.now() - inicio)));
+    }
+  }
 
   encuadrar() {
     if (!this.nodos().length) return;

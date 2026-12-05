@@ -56,3 +56,26 @@ export function posiciones(nodos: NodoVista[], flechas: FlechaVista[], guardado:
   }
   return { posiciones: out, nuevas: sin.map(n => n.id) };
 }
+
+/// Separa las cajas que se tocan o se encima (menos de `sep` entre ellas) con el menor movimiento posible:
+/// cada par se aparta por el eje en que menos se superpone, mitad y mitad. Devuelve solo las que cambiaron.
+export function separar(cajas: { id: string; ancho: number; alto: number }[], pos: Posiciones, sep = 30): Posiciones {
+  const p = new Map(cajas.map(c => [c.id, { ...(pos[c.id] ?? { x: 0, y: 0 }) }]));
+  for (let vuelta = 0; vuelta < 200; vuelta++) {
+    let movio = false;
+    for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) {
+      const a = cajas[i], b = cajas[j], pa = p.get(a.id)!, pb = p.get(b.id)!;
+      const ox = Math.min(pa.x + a.ancho, pb.x + b.ancho) - Math.max(pa.x, pb.x) + sep;
+      const oy = Math.min(pa.y + a.alto, pb.y + b.alto) - Math.max(pa.y, pb.y) + sep;
+      if (ox <= 0 || oy <= 0) continue;
+      movio = true;
+      // Hacia el lado donde ya está b; con centros iguales, b va a la derecha / abajo.
+      if (ox <= oy) { const s = pb.x + b.ancho / 2 >= pa.x + a.ancho / 2 ? 1 : -1, m = Math.ceil(ox / 2); pa.x -= s * m; pb.x += s * m; }
+      else { const s = pb.y + b.alto / 2 >= pa.y + a.alto / 2 ? 1 : -1, m = Math.ceil(oy / 2); pa.y -= s * m; pb.y += s * m; }
+    }
+    if (!movio) break;
+  }
+  const out: Posiciones = {};
+  for (const [id, q] of p) if (q.x !== pos[id]?.x || q.y !== pos[id]?.y) out[id] = q;
+  return out;
+}

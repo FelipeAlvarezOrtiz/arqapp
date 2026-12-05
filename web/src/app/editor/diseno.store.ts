@@ -28,6 +28,7 @@ import { SesionService, mensajeError } from '../core/sesion.service';
 import { Etiquetas, Lado, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
+const SIN_PUERTOS: Puertos = {};
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
 export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; etiquetas?: Etiquetas; [k: string]: unknown };
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
@@ -75,7 +76,8 @@ export class DisenoStore {
     return traducir(visible, this.nivel(), cat, this.disputas());
   });
   readonly posicionesGuardadas = computed<Posiciones>(() => this.layouts()[clave(this.nivel())]?.nodos ?? {});
-  readonly puertosGuardados = computed<Puertos>(() => this.layouts()[clave(this.nivel())]?.puertos ?? {});
+  // Vacío fijo: el diagrama se redibuja cuando cambian los puertos, y un `{}` nuevo en cada guardado lo redibujaba sin motivo.
+  readonly puertosGuardados = computed<Puertos>(() => this.layouts()[clave(this.nivel())]?.puertos ?? SIN_PUERTOS);
   readonly tramosGuardados = computed<Tramos>(() => this.layouts()[clave(this.nivel())]?.tramos ?? {});
   readonly etiquetasGuardadas = computed<Etiquetas>(() => this.layouts()[clave(this.nivel())]?.etiquetas ?? {});
 
