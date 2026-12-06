@@ -29,7 +29,8 @@ public sealed class ObtenerDiseno
                 rels.Select(r => new RelacionDto(r.Id, r.OrigenId, r.DestinoId, r.Tipo, r.Orden, r.Props, r.EstadoCambio, r.Version)).ToList(),
                 vistas.Select(v => new VistaDto(v.Id, v.ComponenteId, v.Layout, v.Version)).ToList(),
                 await vigencia.DesactualizadoAsync(deployId),
-                Pendientes.Calcular(cat, comps)));
+                Pendientes.Calcular(cat, comps),
+                await CambiarEstado.AsIsPorConfirmarAsync(db, d, ct)));
         }
     }
 }

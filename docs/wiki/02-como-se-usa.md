@@ -10,6 +10,10 @@
 6. **Paquete para la IA.** Con el diseño aprobado se descarga un zip con el README, las tareas, el OpenAPI y el DDL por pieza.
 7. **Desplegado.** Al desplegar, el diseño pasa a ser la foto vigente y queda de solo lectura.
 
+## Confirmar un as-is
+
+Un as-is cargado por MCP describe lo que ya está en producción, así que no necesita el ciclo completo. Mientras el proyecto no tenga nada desplegado, el Borrador del as-is muestra **Confirmar as-is**: con el código del DEPLOY y los campos obligatorios completos, pasa directo a Desplegado y sus piezas entran al catálogo para que otros sistemas las usen. Revísalo antes de confirmarlo.
+
 ## Colores del diagrama
 
 | Estado | Cómo se ve |

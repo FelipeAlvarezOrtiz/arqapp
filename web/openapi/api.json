@@ -2646,7 +2646,8 @@
           "relaciones",
           "vistas",
           "desactualizado",
-          "pendientes"
+          "pendientes",
+          "asIsPorConfirmar"
         ],
         "type": "object",
         "properties": {
@@ -2682,6 +2683,9 @@
                 "type": "string"
               }
             }
+          },
+          "asIsPorConfirmar": {
+            "type": "boolean"
           }
         }
       },

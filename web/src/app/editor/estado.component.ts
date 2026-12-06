@@ -37,11 +37,11 @@ const TRANSICIONES: Record<EstadoDeploy, Transicion[]> = {
     }
     @if (bloqueo(); as b) {
       <div class="bloqueo" role="alert">
-        <span>No se puede aprobar todavía.{{ b.sinCodigo ? ' Falta el código del diseño (DEPLOY-xxxx).' : '' }}{{ store.pendientes().length ? ' Faltan campos obligatorios:' : '' }}</span>
+        <span>No se puede {{ ultima().a === 'Desplegado' ? 'confirmar el as-is' : 'aprobar' }} todavía.{{ b.sinCodigo ? ' Falta el código del diseño (DEPLOY-xxxx).' : '' }}{{ store.pendientes().length ? ' Faltan campos obligatorios:' : '' }}</span>
         @if (b.sinCodigo) {
           <form class="cod" (submit)="$event.preventDefault(); guardarCodigo(codigo.value)">
             <label>Código <input #codigo class="mono" required placeholder="DEPLOY-0104" autocomplete="off" /></label>
-            <button class="btn pri" type="submit" [disabled]="ocupado()">Guardar y aprobar</button>
+            <button class="btn pri" type="submit" [disabled]="ocupado()">Guardar y {{ ultima().a === 'Desplegado' ? 'confirmar' : 'aprobar' }}</button>
           </form>
         }
         <ul>
@@ -51,8 +51,13 @@ const TRANSICIONES: Record<EstadoDeploy, Transicion[]> = {
       </div>
     }
     @if (confirmar(); as t) {
-      <app-confirmar titulo="Desplegar el diseño" boton="Desplegar" (aceptar)="ejecutar(t)" (cerrar)="confirmar.set(null)"
-        texto="El diseño pasa a Desplegado: queda en solo lectura y su mapa se vuelve el vigente del proyecto. No se puede deshacer." />
+      @if (asIs()) {
+        <app-confirmar titulo="Confirmar el as-is" boton="Confirmar" (aceptar)="ejecutar(t)" (cerrar)="confirmar.set(null)"
+          texto="El as-is pasa directo a Desplegado, sin revisión: queda en solo lectura, su mapa se vuelve el vigente del proyecto y sus piezas entran al catálogo para que otros sistemas las usen. Revísalo antes. No se puede deshacer." />
+      } @else {
+        <app-confirmar titulo="Desplegar el diseño" boton="Desplegar" (aceptar)="ejecutar(t)" (cerrar)="confirmar.set(null)"
+          texto="El diseño pasa a Desplegado: queda en solo lectura y su mapa se vuelve el vigente del proyecto. No se puede deshacer." />
+      }
     }
   `,
 })
@@ -62,7 +67,13 @@ export class EstadoComponent {
   readonly confirmar = signal<Transicion | null>(null);
   readonly ocupado = signal(false);
   readonly visible = computed(() => puedeEditar(this.store.rol()));
-  readonly transiciones = computed(() => TRANSICIONES[this.store.diseno()?.deploy.estado ?? 'Desplegado']);
+  /// As-is de un proyecto sin nada desplegado: se puede confirmar directo (la API valida lo mismo que al aprobar).
+  readonly asIs = computed(() => !!this.store.diseno()?.asIsPorConfirmar);
+  readonly transiciones = computed(() => this.asIs()
+    ? [{ a: 'Desplegado', texto: 'Confirmar as-is', pri: true } as Transicion, { ...TRANSICIONES.Borrador[0], pri: false }]
+    : TRANSICIONES[this.store.diseno()?.deploy.estado ?? 'Desplegado']);
+  /// La última transición pedida: si la bloquea el código faltante, "Guardar y …" la reintenta.
+  readonly ultima = signal<Transicion>({ a: 'Aprobado', texto: 'Aprobar' });
   readonly desactualizado = computed(() => !!this.store.diseno()?.desactualizado);
 
   pedir(t: Transicion) {
@@ -72,12 +83,13 @@ export class EstadoComponent {
   async ejecutar(t: Transicion) {
     this.confirmar.set(null);
     this.bloqueo.set(null);
+    this.ultima.set(t);
     this.ocupado.set(true);
     try { this.bloqueo.set(await this.store.cambiarEstado(t.a)); } finally { this.ocupado.set(false); }
   }
 
   async guardarCodigo(codigo: string) {
     if (!codigo.trim() || !(await this.store.ponerCodigo(codigo.trim()))) return;
-    await this.ejecutar({ a: 'Aprobado', texto: 'Aprobar' });
+    await this.ejecutar(this.ultima());
   }
 }

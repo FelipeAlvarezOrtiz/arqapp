@@ -13,6 +13,13 @@ public sealed class CambiarEstado
 {
     public sealed record CambiarEstadoCommand(EstadoDeploy Estado);
 
+    /// El as-is de un proyecto sin nada desplegado ya está en producción: se confirma directo (Borrador → Desplegado),
+    /// con los mismos controles de Aprobar, para que sus piezas entren al catálogo sin el trámite del ciclo.
+    public static async Task<bool> AsIsPorConfirmarAsync(AppDbContext db, Deploy d, CancellationToken ct) =>
+        d.Estado == EstadoDeploy.Borrador
+        && await db.Proyectos.AnyAsync(p => p.Id == d.ProyectoId && p.Origen == OrigenProyecto.AsIs, ct)
+        && !await db.Deploys.AnyAsync(x => x.ProyectoId == d.ProyectoId && x.Estado == EstadoDeploy.Desplegado, ct);
+
     public sealed class Handler(AppDbContext db, CatalogoTipos cat, Vigencia vigencia, TimeProvider reloj)
     {
         public async Task<Result<Unit>> Handle(Guid deployId, CambiarEstadoCommand c, CancellationToken ct)
@@ -28,15 +35,16 @@ public sealed class CambiarEstado
                     or (EstadoDeploy.Aprobado, EstadoDeploy.Borrador) or (EstadoDeploy.EnImplementacion, EstadoDeploy.Borrador) => true,
                 _ => false,
             };
-            if (!permitida) return Result<Unit>.Conflict($"No se puede pasar de {a} a {b}.");
+            var confirmaAsIs = (a, b) == (EstadoDeploy.Borrador, EstadoDeploy.Desplegado) && await AsIsPorConfirmarAsync(db, d, ct);
+            if (!permitida && !confirmaAsIs) return Result<Unit>.Conflict($"No se puede pasar de {a} a {b}.");
 
-            if (b == EstadoDeploy.Aprobado)
+            if (b == EstadoDeploy.Aprobado || confirmaAsIs)
             {
                 var comps = await db.Componentes.AsNoTracking().Where(x => x.DeployId == deployId).ToListAsync(ct);
                 var pendientes = Pendientes.Calcular(cat, comps);
                 var sinCodigo = string.IsNullOrWhiteSpace(d.Codigo);
                 if (sinCodigo || pendientes.Count > 0)
-                    return Result<Unit>.Invalid("No se puede aprobar: falta el código o hay campos obligatorios pendientes.", new BloqueoAprobacion(sinCodigo, pendientes));
+                    return Result<Unit>.Invalid((confirmaAsIs ? "No se puede confirmar el as-is" : "No se puede aprobar") + ": falta el código o hay campos obligatorios pendientes.", new BloqueoAprobacion(sinCodigo, pendientes));
             }
             if (b == EstadoDeploy.Desplegado)
             {

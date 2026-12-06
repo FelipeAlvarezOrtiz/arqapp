@@ -25,7 +25,7 @@ const rel = (id: string, tipo: string, origenId: string, destinoId: string, esta
   ({ id, tipo, origenId, destinoId, estadoCambio, props, orden: null, version: 1 });
 
 const diseno = (componentes: ComponenteDto[], relaciones: RelacionDto[] = [], pendientes: Record<string, string[]> = {}): DisenoDetalle => ({
-  componentes, relaciones, pendientes, vistas: [], desactualizado: false,
+  componentes, relaciones, pendientes, vistas: [], desactualizado: false, asIsPorConfirmar: false,
   deploy: { id: 'd1', proyectoId: 'p1', codigo: 'DEPLOY-1', nombre: 'D', estado: 'Borrador', fecha: '2026-12-04', desplegadoEn: null, objetivo: null, version: 1 },
 });
 

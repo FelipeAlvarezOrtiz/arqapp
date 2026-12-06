@@ -6,6 +6,7 @@ import { DeployDto } from '../models/deploy-dto';
 import { RelacionDto } from '../models/relacion-dto';
 import { VistaDto } from '../models/vista-dto';
 export interface DisenoDetalle {
+  asIsPorConfirmar: boolean;
   componentes: Array<ComponenteDto>;
   deploy: DeployDto;
   desactualizado: boolean;

@@ -17,4 +17,4 @@ public sealed record RelacionDto(Guid Id, Guid OrigenId, Guid DestinoId, string 
 public sealed record VistaDto(Guid Id, Guid? ComponenteId, JsonObject Layout, uint Version);
 
 public sealed record DisenoDetalle(DeployDto Deploy, IReadOnlyList<ComponenteDto> Componentes, IReadOnlyList<RelacionDto> Relaciones,
-    IReadOnlyList<VistaDto> Vistas, bool Desactualizado, IReadOnlyDictionary<Guid, string[]> Pendientes);
+    IReadOnlyList<VistaDto> Vistas, bool Desactualizado, IReadOnlyDictionary<Guid, string[]> Pendientes, bool AsIsPorConfirmar);

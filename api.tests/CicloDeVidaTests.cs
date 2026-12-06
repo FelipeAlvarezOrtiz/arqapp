@@ -127,7 +127,8 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Diseno(EstadoDeploy.Borrador);
         var c = await _e.F.ClienteComo(Roles.Editor);
-        Assert.Equal(HttpStatusCode.Conflict, (await Estado(c, d, "Desplegado")).StatusCode);
+        // Borrador → Desplegado ya no sirve de ejemplo: el as-is sin nada desplegado se confirma directo.
+        Assert.Equal(HttpStatusCode.Conflict, (await Estado(c, d, "Aprobado")).StatusCode);
     }
 
     [Fact]
