@@ -16,7 +16,7 @@ public static class Politicas
 {
     public const string Editar = "Editar";
     public const string Administrar = "Administrar";
-    /// Baja, obsolescencia y borrado de proyectos.
+    /// Baja y obsolescencia de proyectos (el borrado es solo del Administrador).
     public const string Gobernar = "Gobernar";
     public const string Mcp = "Mcp";
 }

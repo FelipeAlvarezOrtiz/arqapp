@@ -5,7 +5,7 @@ import { apiProyectosGet } from '../api/fn/api/api-proyectos-get';
 import { ProyectoResumen } from '../api/models';
 import { diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
 import { MigasService } from '../core/migas.service';
-import { puedeEditar, puedeGobernar } from '../core/permisos';
+import { esAdmin, puedeEditar, puedeGobernar } from '../core/permisos';
 import { SesionService, mensajeError } from '../core/sesion.service';
 import { DisenosDialog } from './disenos.dialog';
 import { NuevoDisenoDialog } from './nuevo-diseno.dialog';
@@ -136,7 +136,7 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
         } @empty { @if (lista.length) { <p class="empty">Ningún proyecto coincide con «{{ texto() }}».</p> } }
       </div>
       @if (elegido(); as p) {
-        <app-proyecto-panel id="detalle-proyecto" animate.enter="entra" animate.leave="sale" [proyecto]="p" [editor]="editor()" [gobernar]="gobernar()"
+        <app-proyecto-panel id="detalle-proyecto" animate.enter="entra" animate.leave="sale" [proyecto]="p" [editor]="editor()" [gobernar]="gobernar()" [admin]="admin()"
           (cerrar)="cerrarPanel()" (cambiado)="cargar()" (verDisenos)="verDisenos.set(p)"
           (nuevoDiseno)="paraDiseno.set(p); dialogo.set('diseno')" />
       }
@@ -162,6 +162,7 @@ export class InicioComponent {
   readonly paraDiseno = signal<ProyectoResumen | null>(null);
   readonly editor = computed(() => puedeEditar(this.sesion.usuario()?.rol));
   readonly gobernar = computed(() => puedeGobernar(this.sesion.usuario()?.rol));
+  readonly admin = computed(() => esAdmin(this.sesion.usuario()?.rol));
   readonly verBajas = signal(false);
   readonly seleccion = signal<string | null>(null);
   /// Se busca por id para que el panel refleje la lista recién cargada (y se cierre si el proyecto ya no está).

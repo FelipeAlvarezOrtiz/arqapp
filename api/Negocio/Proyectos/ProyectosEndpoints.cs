@@ -33,7 +33,7 @@ public static class ProyectosEndpoints
 
         g.MapDelete("/{id:guid}", async (Guid id, EliminarProyecto.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, ct)).ToHttp())
-            .RequireAuthorization(Politicas.Gobernar)
-            .Produces(204).ProducesProblem(404).ProducesProblem(409);
+            .RequireAuthorization(Politicas.Administrar)
+            .Produces(204).ProducesProblem(404);
     }
 }

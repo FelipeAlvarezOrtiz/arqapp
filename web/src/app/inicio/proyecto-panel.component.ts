@@ -8,11 +8,12 @@ import { ProyectoResumen } from '../api/models';
 import { avisoProyecto, diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
 import { mensajeError } from '../core/sesion.service';
 import { ConfirmarDialog } from '../editor/confirmar.dialog';
+import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
 
 /// Detalle de un proyecto a la derecha de la grilla, como el panel del editor: diseños, dependencias en retiro y ciclo de vida.
 @Component({
   selector: 'app-proyecto-panel',
-  imports: [RouterLink, ConfirmarDialog],
+  imports: [RouterLink, ConfirmarDialog, BorrarProyectoDialog],
   host: { tabindex: '-1', role: 'region', '[attr.aria-label]': '"Detalle de " + proyecto().nombre', '(keydown.escape)': 'cerrar.emit()' },
   styles: `
     :host { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: auto; outline: none; }
@@ -102,7 +103,6 @@ import { ConfirmarDialog } from '../editor/confirmar.dialog';
         @if (gobernar()) {
           <div class="fila">
             <button class="btn" type="button" [disabled]="ocupado()" (click)="baja(false)">Reactivar</button>
-            <button class="btn danger" type="button" [disabled]="ocupado()" (click)="confirmar.set('borrar')">Borrar para siempre</button>
           </div>
         }
       } @else {
@@ -118,6 +118,9 @@ import { ConfirmarDialog } from '../editor/confirmar.dialog';
           <div class="fila"><button class="btn danger" type="button" [disabled]="ocupado()" (click)="confirmar.set('baja')">Dar de baja ahora</button></div>
         }
       }
+      @if (admin()) {
+        <div class="fila"><button class="btn danger" type="button" [disabled]="ocupado()" (click)="confirmar.set('borrar')">Borrar para siempre</button></div>
+      }
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     </section>
 
@@ -125,8 +128,10 @@ import { ConfirmarDialog } from '../editor/confirmar.dialog';
       <app-confirmar titulo="Dar de baja {{ p.nombre }}" boton="Dar de baja" (aceptar)="baja(true)" (cerrar)="confirmar.set(null)"
         texto="Deja de verse para todos salvo Administración y Arquitectura. Se conserva su historia y se puede reactivar." />
     } @else if (confirmar() === 'borrar') {
-      <app-confirmar titulo="Borrar {{ p.nombre }}" boton="Borrar para siempre" (aceptar)="borrar()" (cerrar)="confirmar.set(null)"
-        texto="Se borran el proyecto, sus diseños y toda su historia. No se puede deshacer." />
+      <app-borrar-proyecto [nombre]="p.nombre" (seguir)="segundoPaso()" (cerrar)="confirmar.set(null)" />
+    } @else if (confirmar() === 'borrar2') {
+      <app-confirmar titulo="¿Borrar {{ p.nombre }} para siempre?" boton="Sí, borrar para siempre" (aceptar)="borrar()" (cerrar)="confirmar.set(null)"
+        texto="Última confirmación. Al aceptar se borra todo de inmediato y no hay forma de recuperarlo." />
     }
   `,
 })
@@ -135,13 +140,14 @@ export class ProyectoPanelComponent {
   readonly proyecto = input.required<ProyectoResumen>();
   readonly editor = input(false);
   readonly gobernar = input(false);
+  readonly admin = input(false);
   readonly cerrar = output<void>();
   readonly cambiado = output<void>();
   readonly nuevoDiseno = output<void>();
   readonly verDisenos = output<void>();
 
   readonly primeros = computed(() => this.proyecto().abiertos.slice(0, 3));
-  readonly confirmar = signal<'baja' | 'borrar' | null>(null);
+  readonly confirmar = signal<'baja' | 'borrar' | 'borrar2' | null>(null);
   readonly ocupado = signal(false);
   readonly error = signal('');
   readonly estado = etiquetaEstado;
@@ -158,7 +164,12 @@ export class ProyectoPanelComponent {
 
   programar(fecha: string) { void this.ejecutar(() => this.api.invoke(apiProyectosIdObsolescenciaPut, { id: this.proyecto().id, body: { fecha: fecha || null } })); }
   baja(baja: boolean) { void this.ejecutar(() => this.api.invoke(apiProyectosIdBajaPut, { id: this.proyecto().id, body: { baja } })); }
-  borrar() { void this.ejecutar(() => this.api.invoke(apiProyectosIdDelete, { id: this.proyecto().id })); }
+  private segundoDesde = 0;
+  segundoPaso() { this.segundoDesde = Date.now(); this.confirmar.set('borrar2'); }
+  borrar() {
+    if (Date.now() - this.segundoDesde < 800) return; // un doble clic en "Continuar" no debe aceptar también la confirmación final
+    void this.ejecutar(() => this.api.invoke(apiProyectosIdDelete, { id: this.proyecto().id }));
+  }
 
   private async ejecutar(accion: () => Promise<unknown>) {
     this.confirmar.set(null);
