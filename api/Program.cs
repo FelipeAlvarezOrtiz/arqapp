@@ -10,6 +10,7 @@ using ArqApp.Negocio.Edicion;
 using ArqApp.Negocio.Impacto;
 using ArqApp.Negocio.Paquete;
 using ArqApp.Negocio.Proyectos;
+using ArqApp.Negocio.Wiki;
 using System.Security.Claims;
 using ArqApp.Datos;
 using ArqApp.Operaciones;
@@ -114,6 +115,8 @@ using (var scope = app.Services.CreateScope())
     var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var rol in Roles.Todos)
         if (!await rm.RoleExistsAsync(rol)) await rm.CreateAsync(new IdentityRole<Guid>(rol));
+    var wiki = await scope.ServiceProvider.GetRequiredService<SembrarWiki.Handler>().Handle(Path.Combine(AppContext.BaseDirectory, "wiki"), default);
+    if (!wiki.IsSuccess) throw new InvalidOperationException($"La semilla de la wiki falló: {wiki.Error}");
     if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Semilla:Activa"))
     {
         var r = await scope.ServiceProvider.GetRequiredService<ArqApp.Negocio.Semilla.CargarSemilla.Handler>().Handle(default);
@@ -175,6 +178,7 @@ app.MapCoordinacion();
 app.MapImpacto();
 app.MapPaquete();
 app.MapTokensMcp();
+app.MapWiki();
 app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
 // La SPA: cualquier ruta que no sea /api ni /mcp devuelve index.html (un /api inexistente sigue dando 404).
 // nonfile: sin él la ruta captura también main.js y compañía, y UseStaticFiles no los sirve.

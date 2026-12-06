@@ -95,7 +95,7 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
     6. Sección en `docs/mcp.md`.
     7. Pruebas: archivo válido, URL fuera de la lista y cambio del archivo visible sin reiniciar.
     **Hecho cuando:** un dev conectado recibe el aviso, autoriza y queda con los plugins Andina en la versión fijada; y al aprobar un release en el marketplace, `preparar-skills` lo actualiza sin desplegar la API.
-- [ ] **Wiki dentro de la app** (anotado el 2026-12-06; sin código). Una sección de ayuda, con editor propio en la app, para que los devs sepan qué hace la app, cómo se usa y qué significa cada cosa, sin depender de que alguien se lo explique. También queda expuesta por MCP.
+- [ ] **Wiki dentro de la app** (anotado el 2026-12-06; **pasos 1 a 6 hechos el 2026-12-06**, falta lo de "Queda" abajo). Una sección de ayuda, con editor propio en la app, para que los devs sepan qué hace la app, cómo se usa y qué significa cada cosa, sin depender de que alguien se lo explique. También queda expuesta por MCP.
   - **Contenido mínimo:**
     - Qué es la app y para qué sirve: el mapa compartido de piezas y el diseño del *to-be* por sprint.
     - Cómo se usa: proyecto → diseño → editar → revisión → aprobación → paquete para la IA → desplegado, más "Nuevo diseño desde…" y "Actualizar" con conflictos.
@@ -138,6 +138,8 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
     4. Herramientas MCP `listar_wiki` y `leer_wiki`.
     5. Ruta `/ayuda` con el conversor y los enlaces desde el editor de diseños; pantalla de edición con el Rich Text Editor en modo Markdown, versiones y restaurar.
     6. Las primeras páginas en `docs/wiki/`.
+    **Implementado el 2026-12-06:** `api/Negocio/Wiki/` (sin caso `RestaurarVersion`: restaurar es guardar el contenido de la versión elegida, como dice arriba), migración `Wiki`, semilla `SembrarWiki` en todo ambiente si la tabla está vacía, `listar_wiki`/`leer_wiki`, `/ayuda`, `/ayuda/<slug>` (con `?version=n`) y `/ayuda/<slug>/editar` (guard `gobernarGuard`). Decisiones tomadas por defecto: (b) pantalla propia; (c) el Rich Text Editor de Syncfusion, como dice la spec. El título sale del primer `# …` del Markdown (no hay campo aparte). Subir `.md` lo carga en el editor y queda como versión al guardar (sin endpoint de subida). El tema del editor va como bundle aparte `rte.css` (angular.json, `inject: false`) que la pantalla agrega al abrirse, con `$is-inter-loaded: true` para que no traiga Google Fonts. La firma de cada guardado es la fila de versión (autor y fecha): la tabla `operacion` exige un DEPLOY y no aplica.
+    **Queda:** los enlaces "¿qué es esto?" desde el editor de diseños; aviso al salir del editor con cambios sin guardar; borrar o renombrar páginas; `rte.css` no lleva hash (tras actualizar Syncfusion, el navegador puede servir la versión en caché); (a) sigue por decidir.
     **Hecho cuando:** un dev nuevo, solo con la wiki, entiende el flujo, los términos y cómo conectar su IA; un Arquitecto edita una página en la app, la guarda como versión nueva y puede restaurar la anterior, sin desplegar; y `leer_wiki` devuelve ese mismo contenido por MCP.
 - [ ] **Tiempo real** para las disputas (hoy se consultan al abrir un diseño y al seleccionar una pieza).
 - [ ] **Fase 2 · colaboración entre equipos** (PROYECTO.md §12): SignalR para cambios y presencia en vivo y control por versión para los choques. Sin RabbitMQ para esto (decidido el 2026-12-05).

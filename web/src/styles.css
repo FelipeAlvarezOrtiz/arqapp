@@ -68,3 +68,16 @@ button[aria-disabled="true"] { cursor: not-allowed; opacity: .55; }
   /* Fondo teñido: en oscuro se tiñe más para que el tipo se lea igual de lejos. */
   --cbg: light-dark(color-mix(in srgb, var(--tipo) 12%, var(--surface)), color-mix(in srgb, var(--tipo) 24%, var(--surface)));
 }
+
+/* Markdown de la wiki ([innerHTML]: el encapsulado de los componentes no llega a ese HTML). */
+.md { line-height: 1.65; overflow-wrap: break-word; }
+.md h1 { font-size: 24px; margin: 16px 0 8px; } .md h2 { font-size: 19px; margin: 24px 0 8px; } .md h3 { font-size: 16px; margin: 20px 0 6px; }
+.md a { color: var(--accent); }
+.md code { font-family: 'Geist Mono', ui-monospace, monospace; font-size: .9em; background: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; }
+.md pre { background: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
+.md pre code { background: none; border: 0; padding: 0; }
+.md table { border-collapse: collapse; margin: 12px 0; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+.md th { background: var(--soft); }
+.md blockquote { margin: 12px 0; padding: 4px 14px; border-left: 3px solid var(--accent); color: var(--muted); }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }

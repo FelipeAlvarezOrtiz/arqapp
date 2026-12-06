@@ -18,6 +18,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
     public DbSet<Vista> Vistas => Set<Vista>();
     public DbSet<Operacion> Operaciones => Set<Operacion>();
     public DbSet<TokenMcp> TokensMcp => Set<TokenMcp>();
+    public DbSet<PaginaWiki> PaginasWiki => Set<PaginaWiki>();
+    public DbSet<PaginaWikiVersion> VersionesWiki => Set<PaginaWikiVersion>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder b)
     {
@@ -71,8 +73,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
 
         b.Entity<TokenMcp>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId);
 
+        b.Entity<PaginaWiki>().HasIndex(x => x.Slug).IsUnique();
+        b.Entity<PaginaWikiVersion>(e =>
+        {
+            e.HasOne<PaginaWiki>().WithMany().HasForeignKey(x => x.PaginaId);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.CreadoPor);
+            // Dos guardados sobre la misma versión base: uno gana y el otro choca aquí (409).
+            e.HasIndex(x => new { x.PaginaId, x.Numero }).IsUnique();
+        });
+
         // Nunca se borra en cascada: borrar historia por accidente es pérdida de datos.
-        Type[] propias = [typeof(Proyecto), typeof(Pieza), typeof(Deploy), typeof(Componente), typeof(Relacion), typeof(Vista), typeof(Operacion), typeof(TokenMcp)];
+        Type[] propias = [typeof(Proyecto), typeof(Pieza), typeof(Deploy), typeof(Componente), typeof(Relacion), typeof(Vista), typeof(Operacion), typeof(TokenMcp), typeof(PaginaWikiVersion)];
         foreach (var fk in propias.SelectMany(t => b.Entity(t).Metadata.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.Restrict;
     }

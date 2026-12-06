@@ -123,3 +123,24 @@ public class TokenMcp
     public DateTimeOffset? ExpiraEn { get; set; }
     public DateTimeOffset? RevocadoEn { get; set; }
 }
+
+/// Página de la wiki (ayuda). El contenido vive en sus versiones; Vigente es el número de la última.
+public class PaginaWiki
+{
+    public Guid Id { get; set; }
+    public string Slug { get; set; } = "";
+    public string Titulo { get; set; } = "";
+    public int Orden { get; set; }
+    public int Vigente { get; set; }
+}
+
+/// Cada guardado agrega una versión (Markdown) firmada por su autor; nunca se borra. La semilla firma con null.
+public class PaginaWikiVersion
+{
+    public Guid Id { get; set; }
+    public Guid PaginaId { get; set; }
+    public int Numero { get; set; }
+    public string Contenido { get; set; } = "";
+    public Guid? CreadoPor { get; set; }
+    public DateTimeOffset CreadoEn { get; set; }
+}

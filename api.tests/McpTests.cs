@@ -108,7 +108,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
         await using var mcp = await Mcp(t.Token);
 
         var nombres = (await mcp.ListToolsAsync()).Select(x => x.Name).Order();
-        Assert.Equal(["buscar_catalogo", "cargar_lote", "catalogo_tipos", "crear_diseno", "crear_proyecto", "listar_componentes", "listar_proyectos"], nombres);
+        Assert.Equal(["buscar_catalogo", "cargar_lote", "catalogo_tipos", "crear_diseno", "crear_proyecto", "leer_wiki", "listar_componentes", "listar_proyectos", "listar_wiki"], nombres);
         Assert.Contains(await mcp.ListPromptsAsync(), p => p.Name == "cargar-asis");
     }
 

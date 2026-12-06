@@ -1,0 +1,11 @@
+// Tema del Rich Text Editor (wiki). Bundle aparte y sin inyectar: lo carga solo la pantalla de edición (cargarTemaEditor).
+// $is-inter-loaded: true evita el @import de Google Fonts de base (la CSP lo bloquearía y la app usa Geist).
+@use '@syncfusion/ej2-tailwind3-theme/styles/base/tailwind3-definition' with ($is-inter-loaded: true);
+@use '@syncfusion/ej2-tailwind3-theme/styles/base/base';
+@use '@syncfusion/ej2-tailwind3-theme/styles/button/button';
+@use '@syncfusion/ej2-tailwind3-theme/styles/input/input';
+@use '@syncfusion/ej2-tailwind3-theme/styles/popup/popup';
+@use '@syncfusion/ej2-tailwind3-theme/styles/toolbar/toolbar';
+@use '@syncfusion/ej2-tailwind3-theme/styles/drop-down-button/drop-down-button';
+@use '@syncfusion/ej2-tailwind3-theme/styles/dialog/dialog';
+@use '@syncfusion/ej2-tailwind3-theme/styles/rich-text-editor/rich-text-editor';

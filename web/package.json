@@ -22,6 +22,8 @@
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
     "@syncfusion/ej2-angular-diagrams": "^35.2.12",
+    "@syncfusion/ej2-angular-richtexteditor": "^35.2.15",
+    "@syncfusion/ej2-markdown-converter": "^35.2.12",
     "@syncfusion/ej2-tailwind3-theme": "^35.2.15",
     "geist": "^1.9.2",
     "rxjs": "~7.8.0",

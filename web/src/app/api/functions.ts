@@ -85,3 +85,11 @@ export type { ApiTokensMcpPost$Params as ApiTokensMcpPost$Params } from './fn/ap
 export { apiTokensMcpPost as apiTokensMcpPost } from './fn/api/api-tokens-mcp-post';
 export type { ApiTokensMcpIdDelete$Params as ApiTokensMcpIdDelete$Params } from './fn/api/api-tokens-mcp-id-delete';
 export { apiTokensMcpIdDelete as apiTokensMcpIdDelete } from './fn/api/api-tokens-mcp-id-delete';
+export type { ApiWikiGet$Params as ApiWikiGet$Params } from './fn/api/api-wiki-get';
+export { apiWikiGet as apiWikiGet } from './fn/api/api-wiki-get';
+export type { ApiWikiSlugGet$Params as ApiWikiSlugGet$Params } from './fn/api/api-wiki-slug-get';
+export { apiWikiSlugGet as apiWikiSlugGet } from './fn/api/api-wiki-slug-get';
+export type { ApiWikiSlugPut$Params as ApiWikiSlugPut$Params } from './fn/api/api-wiki-slug-put';
+export { apiWikiSlugPut as apiWikiSlugPut } from './fn/api/api-wiki-slug-put';
+export type { ApiWikiSlugVersionesGet$Params as ApiWikiSlugVersionesGet$Params } from './fn/api/api-wiki-slug-versiones-get';
+export { apiWikiSlugVersionesGet as apiWikiSlugVersionesGet } from './fn/api/api-wiki-slug-versiones-get';

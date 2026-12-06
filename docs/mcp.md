@@ -33,7 +33,7 @@ La IA lee los repos, consulta `catalogo_tipos` y `buscar_catalogo`, crea el proy
 
 ## Herramientas
 
-`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno` y `cargar_lote(deployId, componentes, relaciones?, orden?)`. Escribir exige rol Administrador o Editor.
+`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno`, `cargar_lote(deployId, componentes, relaciones?, orden?)`, `listar_wiki` y `leer_wiki(slug)` (el Markdown vigente de la página de ayuda). Escribir exige rol Administrador o Editor.
 
 `orden` (`"columnas"` por defecto, o `"cebolla"`) fija cómo se acomoda el nivel raíz en la carga inicial. Columnas: web | gateway y externo | API | broker · job · mailing | cache | BD, con un máximo de 6 cajas por subcolumna. Cebolla: la web al centro y anillos hacia afuera en ese orden. Solo aplica si el diseño aún no tiene posiciones guardadas; lo calcula el editor la primera vez que alguien lo abre. Después se puede reordenar desde Ordenar → Por columnas o Cebolla (solo en el nivel raíz).
 

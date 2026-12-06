@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205140242_ProyectoBaja";
+    public override string LastMigrationId => "20261206140630_Wiki";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -256,6 +256,82 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_operacion_deploy_id_usuario_id_secuencia");
 
                 b.ToTable("operacion");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.PaginaWiki", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Orden")
+                    .HasColumnType("integer")
+                    .HasColumnName("orden");
+
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("slug");
+
+                b.Property<string>("Titulo")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("titulo");
+
+                b.Property<int>("Vigente")
+                    .HasColumnType("integer")
+                    .HasColumnName("vigente");
+
+                b.HasKey("Id")
+                    .HasName("pk_pagina_wiki");
+
+                b.HasIndex("Slug")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pagina_wiki_slug");
+
+                b.ToTable("pagina_wiki");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.PaginaWikiVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Contenido")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("contenido");
+
+                b.Property<DateTimeOffset>("CreadoEn")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("creado_en");
+
+                b.Property<Guid?>("CreadoPor")
+                    .HasColumnType("uuid")
+                    .HasColumnName("creado_por");
+
+                b.Property<int>("Numero")
+                    .HasColumnType("integer")
+                    .HasColumnName("numero");
+
+                b.Property<Guid>("PaginaId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("pagina_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_pagina_wiki_version");
+
+                b.HasIndex("CreadoPor")
+                    .HasDatabaseName("ix_pagina_wiki_version_creado_por");
+
+                b.HasIndex("PaginaId", "Numero")
+                    .IsUnique()
+                    .HasDatabaseName("ix_pagina_wiki_version_pagina_id_numero");
+
+                b.ToTable("pagina_wiki_version");
             });
 
         modelBuilder.Entity("ArqApp.Datos.Pieza", b =>
@@ -796,6 +872,22 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_operacion_asp_net_users_usuario_id");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.PaginaWikiVersion", b =>
+            {
+                b.HasOne("ArqApp.Datos.Usuario", null)
+                    .WithMany()
+                    .HasForeignKey("CreadoPor")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_pagina_wiki_version_asp_net_users_creado_por");
+
+                b.HasOne("ArqApp.Datos.PaginaWiki", null)
+                    .WithMany()
+                    .HasForeignKey("PaginaId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_pagina_wiki_version_pagina_wiki_pagina_id");
             });
 
         modelBuilder.Entity("ArqApp.Datos.Pieza", b =>

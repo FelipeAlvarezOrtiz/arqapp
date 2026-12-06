@@ -7,6 +7,7 @@ using ArqApp.Negocio.CatalogoGlobal;
 using ArqApp.Negocio.Comun;
 using ArqApp.Negocio.Disenos;
 using ArqApp.Negocio.Proyectos;
+using ArqApp.Negocio.Wiki;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -32,7 +33,8 @@ public static class Herramienta
 }
 
 [McpServerToolType]
-public sealed class HerramientasLectura(CatalogoTipos catalogo, ListarProyectos.Handler proyectos, ObtenerDiseno.Handler diseno, BuscarPiezas.Handler piezas)
+public sealed class HerramientasLectura(CatalogoTipos catalogo, ListarProyectos.Handler proyectos, ObtenerDiseno.Handler diseno, BuscarPiezas.Handler piezas,
+    ListarPaginas.Handler paginas, ObtenerPagina.Handler pagina)
 {
     [McpServerTool(Name = "catalogo_tipos"), Description("Devuelve el catálogo de tipos (tipos.json): tipos, campos, obligatorios y qué puede ir dentro de qué. Úsalo para mapear lo que encuentres en el código.")]
     public string CatalogoTipos() => catalogo.Json;
@@ -64,4 +66,14 @@ public sealed class HerramientasLectura(CatalogoTipos catalogo, ListarProyectos.
     [McpServerTool(Name = "buscar_catalogo"), Description("Busca piezas en el catálogo global (todos los sistemas). Úsalo antes de crear una pieza que podría pertenecer a otro sistema.")]
     public async Task<string> BuscarCatalogo([Description("Texto a buscar en nombre o descripción")] string texto, [Description("Tipo opcional")] string? tipo = null, CancellationToken ct = default) =>
         Herramienta.Texto(await piezas.Handle(texto, tipo, ct));
+
+    [McpServerTool(Name = "listar_wiki"), Description("Lista las páginas de la wiki de la app (slug y título): qué es la app, cómo se usa, glosario, roles, conexión por MCP y sugerencias de arquitectura de Andina.")]
+    public async Task<string> ListarWiki(CancellationToken ct = default) => Herramienta.Texto(await paginas.Handle(ct));
+
+    [McpServerTool(Name = "leer_wiki"), Description("Devuelve el Markdown vigente de una página de la wiki. Úsalo para responder con el texto oficial qué significa un término o qué patrón recomienda Andina.")]
+    public async Task<string> LeerWiki([Description("Slug de la página, de listar_wiki")] string slug, CancellationToken ct = default)
+    {
+        var r = await pagina.Handle(slug, null, ct);
+        return r.IsSuccess ? r.Value!.Contenido : Herramienta.Texto(r);
+    }
 }
