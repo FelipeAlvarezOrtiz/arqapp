@@ -32,12 +32,18 @@ export class SesionService {
   }
 }
 
+type Problema<D = unknown> = { detail?: string; title?: string; errors?: Record<string, string[]>; detalle?: D };
+
+/// ProblemDetails de un error de la API. Los endpoints sin cuerpo se piden con responseType 'text': ahí llega como string.
+export function problema<D = unknown>(e: unknown): Problema<D> | undefined {
+  const err = (e as { error?: Problema<D> | string })?.error;
+  if (typeof err !== 'string') return err;
+  try { return JSON.parse(err) as Problema<D>; } catch { return undefined; }
+}
+
 /// Texto en español de un error de la API (ProblemDetails.detail), o el genérico.
 export function mensajeError(e: unknown): string {
-  type Problema = { detail?: string; title?: string; errors?: Record<string, string[]> };
-  let err = (e as { error?: Problema | string })?.error;
-  // Los endpoints sin cuerpo se piden con responseType 'text': el ProblemDetails llega como string.
-  if (typeof err === 'string') { try { err = JSON.parse(err) as Problema; } catch { err = undefined; } }
+  const err = problema(e);
   const validacion = err?.errors ? Object.values(err.errors).flat().join(' ') : '';
   return err?.detail ?? (validacion || err?.title) ?? 'No se pudo completar la acción.';
 }

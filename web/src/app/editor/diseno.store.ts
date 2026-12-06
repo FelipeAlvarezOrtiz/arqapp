@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Api } from '../api/api';
 import { apiDeploysIdDisputasGet } from '../api/fn/api/api-deploys-id-disputas-get';
 import { apiDeploysIdGet } from '../api/fn/api/api-deploys-id-get';
+import { apiDeploysIdPatch } from '../api/fn/api/api-deploys-id-patch';
 import { apiDeploysIdVistasPut } from '../api/fn/api/api-deploys-id-vistas-put';
 import { apiDeploysIdComponentesPost } from '../api/fn/api/api-deploys-id-componentes-post';
 import { apiDeploysIdDuplicadosGet } from '../api/fn/api/api-deploys-id-duplicados-get';
@@ -24,7 +25,7 @@ import {
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { puedeEditar } from '../core/permisos';
-import { SesionService, mensajeError } from '../core/sesion.service';
+import { SesionService, mensajeError, problema } from '../core/sesion.service';
 import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
@@ -245,6 +246,17 @@ export class DisenoStore {
     } catch (e) { this.avisar(mensajeError(e)); }
   }
 
+  /// Código del DEPLOY (DEPLOY-xxxx): obligatorio para aprobar. Devuelve si se guardó (un código repetido llega como 409 al toast).
+  async ponerCodigo(codigo: string): Promise<boolean> {
+    const d = this.diseno();
+    if (!d) return false;
+    try {
+      await this.api.invoke(apiDeploysIdPatch, { id: d.deploy.id, body: { codigo, nombre: null, objetivo: null, fecha: null } });
+      await this.recargar();
+      return true;
+    } catch (e) { this.avisar(mensajeError(e)); return false; }
+  }
+
   /// Transición de ciclo de vida. Devuelve el 422 de aprobación (pendientes) para que la barra lo muestre; otros errores van al toast.
   async cambiarEstado(estado: EstadoDeploy): Promise<BloqueoAprobacion | null> {
     const d = this.diseno();
@@ -255,9 +267,9 @@ export class DisenoStore {
       void this.cargarDisputas();
       return null;
     } catch (e) {
-      const err = e as { status?: number; error?: { detalle?: BloqueoAprobacion } };
+      const detalle = problema<BloqueoAprobacion>(e)?.detalle;
       await this.recargar();
-      if (err.status === 422 && err.error?.detalle) return err.error.detalle;
+      if ((e as { status?: number }).status === 422 && detalle) return detalle;
       this.avisar(mensajeError(e));
       return null;
     }
