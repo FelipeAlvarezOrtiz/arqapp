@@ -64,6 +64,81 @@ Para levantar la app en local: `docker compose up -d postgres`, luego `dotnet ru
   - 2.4, la enumeración de cuentas por el 423: **a decidir** si se quiere perder el aviso de bloqueo en la interfaz.
   - 2.5, las claves de Data Protection: solo para el despliegue.
   - Detrás de IIS/F5: `UseForwardedHeaders` con `KnownProxies`, o el límite pasa a ser global.
+- [ ] **Skills de Andina recomendadas por el MCP** (anotado el 2026-12-06; sin ADR ni código). Las skills se distribuyen con el **marketplace de plugins de Claude Code** en un repo privado de la organización. La app no guarda ni sirve las skills: el MCP solo **recomienda** qué marketplace agregar y qué plugins instalar. El dev autoriza y su Claude instala o actualiza con sus propias credenciales de git.
+  - **Alcance:** las skills de Andina (`estandar-Andina`, `branding-Andina`, `hu-Andina`, `estructura-andina`, `bitacora-deploy-andina`…) van como plugins `recomendada` del marketplace Andina. Las genéricas (Angular, .NET, TypeScript) van como `sugerida`, con su marketplace o URL pública. Nada de contenido de las skills ni credenciales de git en el servidor.
+  - **Por qué así:** no se reparte nada que no esté aprobado. Lo que se instala es solo el commit fijado en el marketplace, y GitHub controla el acceso al repo. Además, Claude Code ya trae lo que habría que construir: versión fija, instalación y `update`. Un manifiesto propio con `git clone` sería reinventarlo. Por otro lado, clonar un repo con varias skills dentro de `~/.claude/skills/` deja un nivel de carpeta de más.
+  - **Repo del marketplace** (privado; por ejemplo `andina-skills` en la organización): `.claude-plugin/marketplace.json` lista los plugins. Cada plugin agrupa skills (`plugins/<plugin>/.claude-plugin/plugin.json` y `skills/<skill>/SKILL.md`) y en el marketplace se fija con `"source": {"source": "git-subdir", "url", "path", "ref": "v1.1", "sha": "<commit>"}`.
+  - **Versiones y aprobación:** se trabaja con *releases* (v1.0, v1.1…). Aprobar una versión es un PR al marketplace que cambia `ref` y `sha`, y sube `version` en el `plugin.json`, que es la versión que ve el dev. Lo que está en `main` sin fijar no llega a nadie. Volver atrás es un PR que fija el `sha` anterior.
+  - **Instalar y actualizar (el "update"):** `claude plugin marketplace add <url>` y `claude plugin install <plugin>@<marketplace>` la primera vez. Después, `claude plugin marketplace update <marketplace>` y `claude plugin update <plugin>@<marketplace>`; hay que reiniciar Claude para aplicar. La app lo envuelve en un prompt MCP `preparar-skills` (en Claude Code `/mcp__arqapp__preparar-skills`) que muestra qué falta o qué está desactualizado, **pide autorización** y solo entonces ejecuta esos comandos.
+  - **Qué guarda la app:** un archivo pequeño en el servidor de la API, fuera de la carpeta de la app, en una ruta configurable (`Skills:Recomendacion` en `appsettings`) y leído en cada llamada. Contiene la URL del marketplace Andina, su nombre, la lista de plugins con su tipo (`recomendada` o `sugerida`) y su descripción. Casi nunca cambia: publicar una versión nueva de una skill no lo toca y tampoco exige desplegar la API. Lo sirve la herramienta `skills_recomendadas`.
+  - **Decidido el 2026-12-06:** la recomendación arranca como archivo en el servidor de la API. Después crecerá el panel de administración de la app para editarla (tabla, cada cambio como operación firmada); no es parte de esta primera versión.
+  - **Aviso al conectarse:** el texto de instrucciones del servidor MCP (falta verificar que el SDK de C# lo soporte) dice "el publicador recomienda estas skills; usa `preparar-skills`". No se instala nada sin autorización y no hay actualización automática silenciosa.
+  - **Prueba hecha el 2026-12-06** con un repo privado de la cuenta personal (`FelipeAlvarezOrtiz/prueba-marketplace-skills`, sin contenido de Andina):
+    - Lo clonó con las credenciales del dev, con dos cuentas de GitHub en el gestor de credenciales.
+    - Instaló la v1.0 fijada sin el borrador de `main`.
+    - El cambio de `ref`/`sha` actualizó de 1.0.0 a 1.1.0.
+    - **Hallazgo:** Claude no comprueba que el tag y el `sha` coincidan; instala el commit del `sha` e ignora el tag. Por eso el repo del marketplace necesita un paso de CI que falle si `git rev-parse <ref>^{commit}` es distinto del `sha` declarado.
+  - **Seguridad:** el repo del marketplace es la raíz de confianza. Escribe en él solo quien aprueba, con revisión obligatoria por PR y el CI de tag contra `sha`. Las URLs `recomendada` del archivo de la app deben ser de la organización (lista permitida). El archivo es **solo datos**: los comandos van fijos en el prompt y la IA no ejecuta comandos que vengan en el archivo. Si el dev no tiene acceso al repo, falla el `marketplace add` y no pasa nada más. Antes de subir cada skill se revisa que no traiga rutas, hosts, usuarios ni secretos internos.
+  - **Fuera de alcance (primera versión):** servir el contenido de las skills desde la app, clon o `git pull` en el servidor, edición de la recomendación desde la interfaz, permisos por skill, actualización automática.
+  - **Por decidir:**
+    - (a) Cuándo pasar el archivo a una tabla editable en el panel de admin.
+    - (b) **Copilot:** si lee marketplaces con este formato. Si no, para Copilot queda un `git clone` del tag a su carpeta de skills, también guiado por el prompt.
+    - (c) ~~Si `cargar-asis` también se publica como skill.~~ **Decidido el 2026-12-06: no.** Sigue como prompt del servidor MCP. Su receta depende de las herramientas de la app (parámetros de `cargar_lote`, `orden`, catálogo), así que se despliega con la misma versión de la API y nunca queda desalineada. Además, el nombre de las herramientas en Claude Code (`mcp__<nombre>__…`) depende de cómo cada dev registró el servidor, y el prompt funciona en cualquier cliente MCP sin instalar nada. Criterio: lo que depende de las herramientas de la app va como prompt del MCP; los estándares de Andina, que no dependen de la app, van como skills en el marketplace. El servidor MCP se mantiene igual.
+    - (d) Si Andina permite el repo privado en la organización y quién lo aprueba.
+    - (e) Si la actualización automática al iniciar Claude funciona con un repo privado o necesita `GITHUB_TOKEN` (no se probó).
+  - **Pasos:**
+    1. ADR corto.
+    2. Repo del marketplace con el CI de tag contra `sha`.
+    3. En `api/Mcp/`: modelo y lectura de la recomendación (con validación de URL contra la lista permitida) y la herramienta `skills_recomendadas`.
+    4. Prompt `preparar-skills` en `PromptsArq.cs`.
+    5. Ejemplo del archivo en `samples/`.
+    6. Sección en `docs/mcp.md`.
+    7. Pruebas: archivo válido, URL fuera de la lista y cambio del archivo visible sin reiniciar.
+    **Hecho cuando:** un dev conectado recibe el aviso, autoriza y queda con los plugins Andina en la versión fijada; y al aprobar un release en el marketplace, `preparar-skills` lo actualiza sin desplegar la API.
+- [ ] **Wiki dentro de la app** (anotado el 2026-12-06; sin código). Una sección de ayuda, con editor propio en la app, para que los devs sepan qué hace la app, cómo se usa y qué significa cada cosa, sin depender de que alguien se lo explique. También queda expuesta por MCP.
+  - **Contenido mínimo:**
+    - Qué es la app y para qué sirve: el mapa compartido de piezas y el diseño del *to-be* por sprint.
+    - Cómo se usa: proyecto → diseño → editar → revisión → aprobación → paquete para la IA → desplegado, más "Nuevo diseño desde…" y "Actualizar" con conflictos.
+    - Glosario: DEPLOY, diseño, pieza y `piezaId`, catálogo global, `externo`, estados de cambio (existente, nuevo, modificado, baja), disputas, tipos de relación, ciclo de vida.
+    - Roles y qué puede hacer cada uno.
+    - Conectar la IA por MCP: token, `cargar-asis`, `preparar-skills`.
+    - Sugerencias de arquitectura: criterios y patrones recomendados para los diseños de Andina.
+  - **Dónde vive el contenido: en la base de datos, versionado ahí mismo y sin git (decidido el 2026-12-06).** La idea es que la app sea casi agnóstica y no dependa de GitHub ni de otro proveedor. Dos tablas:
+    - `pagina_wiki`: `slug`, `titulo`, `orden` y la versión vigente.
+    - `pagina_wiki_version`: `pagina_id`, `numero`, `contenido` (el Markdown como texto), autor y fecha. Cada guardado agrega una fila.
+    - Restaurar una versión anterior crea una versión nueva con ese contenido; no se borra nada.
+    - Para que dos personas no se pisen, el guardado envía la versión sobre la que se editó y, si alguien guardó antes, la API responde 409, como en "Actualizar" con conflicto.
+    - Cada guardado queda también como operación firmada. Así una página se corrige o se agrega sin desplegar la API.
+  - **Editor en la webapp (decidido el 2026-12-06):** para Administrador y Arquitecto, con la política `Gobernar` que ya existe (`Program.cs`, línea 70). Usa el Rich Text Editor de Syncfusion (`@syncfusion/ej2-angular-richtexteditor`, dependencia nueva) en **modo Markdown**: barra de formato (títulos, listas, tablas, código, enlaces) y vista previa con el mismo conversor. Se guarda Markdown y no HTML, porque es lo que la IA lee directo por MCP y reduce la superficie de XSS. La pantalla también lista las versiones de cada página y permite restaurar una. Además se puede subir un `.md` existente, que entra como versión nueva. Las páginas iniciales se escriben en el repo (`docs/wiki/*.md`) y la semilla las carga si la tabla está vacía, como se hace con la demo. `docs/demo.md`, `docs/mcp.md` y el README se reusan como base, pero siguen siendo para el desarrollo y el portfolio.
+  - **Mostrar el Markdown: `@syncfusion/ej2-markdown-converter`.** Lo revisé el 2026-12-06: existe en npm en la misma versión que el diagrama (35.2.12) y convierte Markdown a HTML en el navegador. Se muestra en una ruta de la app (por ejemplo `/ayuda`), con enlaces desde el editor ("¿qué es esto?" junto a cada término).
+    - Es del mismo proveedor, así que suma a la dependencia de la licencia (ADR 0011). Si se migra a maxGraph, este conversor también hay que reemplazarlo; `marked` (MIT) es el reemplazo directo.
+  - **Prueba del editor hecha el 2026-12-06** (en una rama desechable, ya borrada): el Rich Text Editor en modo Markdown (35.2.15) con `MarkdownConverter.toHtml(md, { gfm: true })` funciona.
+    - La barra aplica Markdown sobre el texto: negrita envuelve con `**` e insertar tabla crea una tabla GFM. La vista previa se actualiza mientras se escribe (`saveInterval` de 200 ms).
+    - Se convierten bien los títulos, las tablas, las listas anidadas, las citas, los bloques de código con `class="language-…"` (sin resaltado de sintaxis), el código en línea, los enlaces y las líneas horizontales.
+    - El sanitizador de Angular quitó `<script>` y `onerror`, y dejó `javascript:` como `unsafe:`.
+    - Al construirlo de verdad:
+      - El CSS no puede ir global: con el tema del editor importado en `styles.css`, el CSS inicial pasa de 14 kB a 1,41 MB (185 kB comprimido) y se cargaría hasta en el login. Hay que cargarlo solo con la pantalla de edición (estilos del componente con `ViewEncapsulation.None`, no probado). El JS sí queda en un chunk aparte (838 kB, 150 kB comprimido).
+      - El tema del editor no basta: hacen falta también `base`, `icons`, `button`, `input`, `popup`, `toolbar`, `drop-down-button` y `dialog`, además de `QuickToolbarService`.
+      - Los estilos de la vista previa deben ser globales o con `::ng-deep`, porque el HTML de `[innerHTML]` no recibe el encapsulado del componente.
+      - Las casillas de las listas de tareas (`- [x]`) se pierden porque el sanitizador quita los `<input>`; solo queda el texto.
+      - El editor sale en tema claro dentro de la app oscura; hay que aplicar el modo oscuro del tema.
+  - **Seguridad:** el contenido lo sube un usuario y termina como HTML.
+    - Se muestra con `[innerHTML]`, que pasa por el sanitizador de Angular (quita scripts y atributos `on*`). Nunca se usa `bypassSecurityTrustHtml`. La CSP (`script-src 'self'`) es la segunda barrera.
+    - Al guardar o subir: solo Administrador y Arquitecto; solo `.md` en texto UTF-8; tamaño máximo por archivo (por ejemplo 256 KB); `slug` validado contra `^[a-z0-9-]+$`.
+  - **En el MCP (decidido el 2026-12-06):** las herramientas `listar_wiki` (slug, título) y `leer_wiki(slug)` devuelven el Markdown tal cual, que la IA lee sin convertir, para que la IA de cada dev responda "¿qué significa X?" o "¿qué patrón recomienda Andina?" con el texto oficial. Son de solo lectura y usan la misma política que el resto del MCP.
+  - **Fuera de alcance (primera versión):** comparación visual entre versiones (diff), edición simultánea en vivo, búsqueda de texto completo, imágenes adjuntas, sincronización con git.
+  - **Por decidir:**
+    - (a) Si las páginas de la guía de uso, que dependen de la versión de la app, se vuelven a sembrar al desplegar o se mantienen a mano desde el panel de admin.
+    - (b) Si el editor va como pantalla propia de la wiki (por ejemplo `/ayuda/<slug>/editar`) o dentro del panel de admin que vendrá. Sugerencia: pantalla propia, porque el Arquitecto no administra cuentas.
+    - (c) El Rich Text Editor de Syncfusion suma otra pieza a la licencia (ADR 0011). Si Andina no compra la licencia comercial, la alternativa abierta es un `<textarea>` con vista previa y `marked`.
+  - **Pasos:**
+    1. Entidades y migración de `pagina_wiki` y `pagina_wiki_version`.
+    2. Casos de uso `ListarPaginas`, `ObtenerPagina`, `GuardarPagina` (con la versión base y 409), `ListarVersiones` y `RestaurarVersion`, con la política `Gobernar` para escribir y la operación firmada.
+    3. Semilla desde `docs/wiki/`.
+    4. Herramientas MCP `listar_wiki` y `leer_wiki`.
+    5. Ruta `/ayuda` con el conversor y los enlaces desde el editor de diseños; pantalla de edición con el Rich Text Editor en modo Markdown, versiones y restaurar.
+    6. Las primeras páginas en `docs/wiki/`.
+    **Hecho cuando:** un dev nuevo, solo con la wiki, entiende el flujo, los términos y cómo conectar su IA; un Arquitecto edita una página en la app, la guarda como versión nueva y puede restaurar la anterior, sin desplegar; y `leer_wiki` devuelve ese mismo contenido por MCP.
 - [ ] **Tiempo real** para las disputas (hoy se consultan al abrir un diseño y al seleccionar una pieza).
 - [ ] **Fase 2 · colaboración entre equipos** (PROYECTO.md §12): SignalR para cambios y presencia en vivo y control por versión para los choques. Sin RabbitMQ para esto (decidido el 2026-12-05).
 - [ ] **Detección de cambios incompatibles** en DTO de otros sistemas (hoy el paquete solo pide que los campos nuevos sean opcionales y nullables).
