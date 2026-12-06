@@ -10,6 +10,8 @@ import { SesionService, mensajeError } from '../core/sesion.service';
     :host { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
     form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
     h1 { margin: 0; font-size: 18px; }
+    .clave { display: flex; gap: 8px; align-items: center; }
+    .clave input { flex: 1; min-width: 0; }
   `,
   template: `
     <form (ngSubmit)="enviar()">
@@ -18,7 +20,12 @@ import { SesionService, mensajeError } from '../core/sesion.service';
         <label class="campo">Nombre<input name="nombre" [(ngModel)]="nombre" required autocomplete="name" /></label>
       }
       <label class="campo">Correo<input name="email" type="email" [(ngModel)]="email" required autocomplete="username" /></label>
-      <label class="campo">Contraseña<input name="password" type="password" [(ngModel)]="password" required autocomplete="current-password" /></label>
+      <div class="campo"><label for="password">Contraseña</label>
+        <span class="clave">
+          <input id="password" name="password" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="password" required autocomplete="current-password" />
+          <button class="link" type="button" (click)="verClave.set(!verClave())">{{ verClave() ? 'Ocultar' : 'Mostrar' }}</button>
+        </span>
+      </div>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
       <button class="btn pri" type="submit" [disabled]="ocupado()">{{ primera() ? 'Crear cuenta' : 'Entrar' }}</button>
       @if (puedeCrear()) {
@@ -38,6 +45,7 @@ export class LoginComponent {
   readonly error = signal('');
   readonly ocupado = signal(false);
   readonly primera = signal(false);
+  readonly verClave = signal(false);
   /// Se oculta cuando la API responde 409 (ya existe una cuenta).
   readonly puedeCrear = signal(true);
 
