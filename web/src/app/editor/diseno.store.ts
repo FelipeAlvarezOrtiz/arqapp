@@ -364,8 +364,13 @@ export class DisenoStore {
     this.avisar(r.descripcion || (r.estado === 'Hecho' ? hecho + '.' : nada));
   }
 
-  /// Observaciones de "Validar arquitectura" (GET /api/deploys/{id}/validacion): toasts informativos que quedan hasta cerrarlos.
+  /// Observaciones de "Validar arquitectura" (GET /api/deploys/{id}/validacion): la lista completa queda en la franja de abajo hasta validar de nuevo o cerrarla.
   readonly hallazgos = signal<Hallazgo[]>([]);
+  /// Las primeras observaciones como toasts; se van solas a los 8 s (en pausa mientras el puntero o el foco están encima).
+  readonly toasts = signal<Hallazgo[]>([]);
+  static readonly MAX_TOASTS = 5;
+  /// Pestaña visible en la franja de abajo.
+  readonly franja = signal<'pendientes' | 'validacion'>('pendientes');
 
   async validar() {
     const d = this.diseno();
@@ -373,9 +378,16 @@ export class DisenoStore {
     try {
       const hs = await this.api.invoke(apiDeploysIdValidacionGet, { id: d.deploy.id });
       this.hallazgos.set(hs);
+      this.toasts.set(hs.slice(0, DisenoStore.MAX_TOASTS));
+      this.franja.set(hs.length ? 'validacion' : 'pendientes');
+      this.reanudarToasts();
       if (!hs.length) this.avisar('Sin observaciones: la arquitectura cumple las reglas.');
     } catch (e) { this.avisar(mensajeError(e)); }
   }
+
+  pausarToasts() { clearTimeout(this.toastsT); }
+  reanudarToasts() { clearTimeout(this.toastsT); this.toastsT = setTimeout(() => this.toasts.set([]), 8000); }
+  private toastsT?: ReturnType<typeof setTimeout>;
 
   avisar(texto: string) {
     this.aviso.set(texto);

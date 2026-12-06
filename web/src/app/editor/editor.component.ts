@@ -129,15 +129,19 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       }
     } @else { <p class="empty" style="margin:16px">Cargando…</p> }
     @if (store.aviso()) { <div class="toast" role="status">{{ store.aviso() }}</div> }
-    @if (store.hallazgos().length) {
-      <section class="hallazgos" role="status" aria-label="Validación de arquitectura">
-        <div class="hcab"><b>Validación · {{ store.hallazgos().length }}</b><button class="link" type="button" (click)="store.hallazgos.set([])">Cerrar todas</button></div>
-        @for (h of store.hallazgos(); track $index) {
+    @if (store.toasts().length) {
+      <section class="hallazgos" role="status" aria-label="Validación de arquitectura"
+        (mouseenter)="store.pausarToasts()" (mouseleave)="store.reanudarToasts()" (focusin)="store.pausarToasts()" (focusout)="store.reanudarToasts()">
+        <div class="hcab"><b>Validación · {{ store.hallazgos().length }}</b><button class="link" type="button" (click)="store.toasts.set([])">Cerrar</button></div>
+        @for (h of store.toasts(); track $index) {
           <div class="hall">
             @if (h.componenteId; as cid) { <button class="link" type="button" title="Ir al componente" (click)="store.ir(cid)">{{ h.texto }}</button> }
             @else { <span>{{ h.texto }}</span> }
-            <button class="x" type="button" aria-label="Cerrar" (click)="cerrarHallazgo($index)">×</button>
+            <button class="x" type="button" aria-label="Cerrar" (click)="cerrarToast($index)">×</button>
           </div>
+        }
+        @if (masHallazgos(); as n) {
+          <div class="hcab">+{{ n }} más<button class="link" type="button" (click)="verTodas()">Ver todas</button></div>
         }
       </section>
     }
@@ -212,7 +216,9 @@ export class EditorComponent {
     });
   }
 
-  cerrarHallazgo(i: number) { this.store.hallazgos.update(hs => hs.filter((_, j) => j !== i)); }
+  readonly masHallazgos = computed(() => Math.max(0, this.store.hallazgos().length - DisenoStore.MAX_TOASTS));
+  cerrarToast(i: number) { this.store.toasts.update(hs => hs.filter((_, j) => j !== i)); }
+  verTodas() { this.store.toasts.set([]); this.store.franja.set('validacion'); document.getElementById('validacion')?.focus(); }
 
   irA(id: string) { void this.router.navigate(['/disenos', id]); }
 
