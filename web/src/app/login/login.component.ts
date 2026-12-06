@@ -10,8 +10,13 @@ import { SesionService, mensajeError } from '../core/sesion.service';
     :host { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
     form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
     h1 { margin: 0; font-size: 18px; }
-    .clave { display: flex; gap: 8px; align-items: center; }
-    .clave input { flex: 1; min-width: 0; }
+    .clave { position: relative; display: flex; }
+    .clave input { flex: 1; min-width: 0; padding-right: 44px; }
+    .clave input::-ms-reveal { display: none; } /* Edge pone su propio ojo: quedarían dos */
+    /* Ojo dentro del input: 40×40 para el dedo, y el input deja espacio a la derecha para que el texto no quede debajo. */
+    .ojo { position: absolute; inset-block: 0; right: 0; width: 40px; display: grid; place-items: center; border: 0; border-radius: 0 6px 6px 0; background: none; color: var(--muted); }
+    .ojo:hover { color: var(--accent); }
+    .ojo svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   `,
   template: `
     <form (ngSubmit)="enviar()">
@@ -23,7 +28,10 @@ import { SesionService, mensajeError } from '../core/sesion.service';
       <div class="campo"><label for="password">Contraseña</label>
         <span class="clave">
           <input id="password" name="password" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="password" required autocomplete="current-password" />
-          <button class="link" type="button" (click)="verClave.set(!verClave())">{{ verClave() ? 'Ocultar' : 'Mostrar' }}</button>
+          <button class="ojo" type="button" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()"
+            [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="verClave.set(!verClave())">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="verClave() ? ojoTachado : ojo" /></svg>
+          </button>
         </span>
       </div>
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
@@ -46,6 +54,9 @@ export class LoginComponent {
   readonly ocupado = signal(false);
   readonly primera = signal(false);
   readonly verClave = signal(false);
+  /// Íconos Lucide eye / eye-off, como los del shell.
+  readonly ojo = 'M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0';
+  readonly ojoTachado = 'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49M14.084 14.158a3 3 0 0 1-4.242-4.242M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143M2 2l20 20';
   /// Se oculta cuando la API responde 409 (ya existe una cuenta).
   readonly puedeCrear = signal(true);
 
