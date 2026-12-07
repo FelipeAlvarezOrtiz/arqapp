@@ -1,5 +1,5 @@
 // Único archivo que importa Syncfusion (ADR 0013). Dibuja lo que entrega el traductor; nunca es la fuente de datos.
-import { Component, ElementRef, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import {
   AnnotationConstraints, ConnectorConstraints, ConnectorModel, DiagramComponent, DiagramConstraints, DiagramTools,
   ICollectionChangeEventArgs, IDoubleClickEventArgs, IDraggingEventArgs, IEndChangeEventArgs, IMouseEventArgs, ISelectionChangeEventArgs, ConnectorEditingService, ISegmentChangeEventArgs, OrthogonalSegmentModel,
@@ -12,6 +12,8 @@ import { ConfirmarDialog } from './confirmar.dialog';
 import { FlechaVista, NodoVista } from './traductor';
 
 export interface Conexion { origen: string; destino: string }
+/// Cursor de otra persona en el mismo nivel, en coordenadas del diagrama. `color`: 1..6 (--presencia-N).
+export interface CursorRemoto { usuarioId: string; nombre: string; color: number; x: number; y: number }
 // Syncfusion arma selectores CSS con el id: un GUID puede empezar con dígito, así que los nodos llevan prefijo.
 const aDiagrama = (id: string) => (id.startsWith('f_') ? id : 'n_' + id);
 const deDiagrama = (id: string) => (id.startsWith('n_') ? id.slice(2) : id);
@@ -68,6 +70,13 @@ import { TemaService } from '../core/tema.service';
     .zoom button { min-width: 40px; min-height: 36px; border: 0; border-radius: 6px; background: none; font-size: 14px; }
     .zoom button:hover { background: var(--soft); }
     .zoom span { min-width: 52px; text-align: center; font-size: 13px; color: var(--muted); }
+    /* Presencia en vivo: capa encima del lienzo, sin tomar el puntero. */
+    .remotos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+    .cur { position: absolute; left: 0; top: 0; transition: transform 60ms linear; }
+    .cur svg { display: block; filter: drop-shadow(0 0 1.5px var(--c)) drop-shadow(0 0 1.5px var(--c)); }
+    .cur span { position: absolute; left: 14px; top: 18px; padding: 1px 6px; border-radius: 4px; background: var(--c); color: var(--sobre-presencia); font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .marco { position: absolute; left: 0; top: 0; border: 2px solid var(--c); border-radius: 8px; }
+    @media (prefers-reduced-motion: reduce) { .cur { transition: none; } }
     .hint { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; z-index: 2; }
     .vacio { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 420px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 20px 24px; pointer-events: none; z-index: 1; }
     .ordenando { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); z-index: 4; }
@@ -109,6 +118,17 @@ import { TemaService } from '../core/tema.service';
         </div>
       </ng-template>
     </ejs-diagram>
+    <div class="remotos" aria-hidden="true">
+      @for (m of marcos(); track m.id + m.color) {
+        <div class="marco" [style.--c]="'var(--presencia-' + m.color + ')'" [style.width.px]="m.w" [style.height.px]="m.h" [style.transform]="'translate(' + m.x + 'px,' + m.y + 'px)'"></div>
+      }
+      @for (c of cursoresEnPantalla(); track c.usuarioId) {
+        <div class="cur" [style.--c]="'var(--presencia-' + c.color + ')'" [style.transform]="'translate(' + c.x + 'px,' + c.y + 'px)'">
+          <svg width="16" height="20" viewBox="0 0 16 20"><path d="M1 1v15l4-4 3 7 3-1-3-7h6z" fill="var(--cursor-relleno)" stroke="var(--c)" stroke-width="1.2" stroke-linejoin="round" /></svg>
+          <span>{{ c.nombre }}</span>
+        </div>
+      }
+    </div>
     @if (tip(); as t) { <div class="tip" role="tooltip" [style.left.px]="t.x" [style.top.px]="t.y">{{ t.texto }}</div> }
     @if (mensajeVacio() && !nodos().length) { <div class="vacio">{{ mensajeVacio() }}</div> }
     <div class="hint">Arrastra el fondo para moverte · Ctrl + rueda para zoom · doble clic en una caja para entrar</div>
@@ -165,6 +185,31 @@ export class DiagramaComponent {
   readonly soltar = output<{ tipo: string; x: number; y: number }>();
   /// Se está arrastrando una caja (hasta que se guarda su posición): lo que llega de otras personas espera a que termine.
   readonly enArrastre = output<boolean>();
+  /// Presencia en vivo: cursores y selección de otras personas en este nivel.
+  readonly remotos = input<CursorRemoto[]>([]);
+  readonly seleccionAjena = input<{ id: string; color: number }[]>([]);
+  /// Puntero propio y caja arrastrada, en coordenadas del diagrama (x, y: esquina superior izquierda de la caja).
+  readonly cursor = output<{ x: number; y: number }>();
+  readonly arrastre = output<{ id: string; x: number; y: number }>();
+
+  /// Zoom y desplazamiento del lienzo; `cuadro` sube cuando las cajas se mueven, para recalcular los marcos.
+  private readonly vista = signal({ z: 1, h: 0, v: 0 });
+  private readonly cuadro = signal(0);
+  readonly cursoresEnPantalla = computed(() => {
+    const { z, h, v } = this.vista();
+    return this.remotos().map(c => ({ ...c, x: c.x * z - h, y: c.y * z - v }));
+  });
+  readonly marcos = computed(() => {
+    this.cuadro();
+    const { z, h, v } = this.vista();
+    if (!this.listo()) return [];
+    const tabla = this.d().nameTable as Record<string, NodeModel>;
+    return this.seleccionAjena().flatMap(s => {
+      const n = tabla[aDiagrama(s.id)];
+      if (n?.offsetX == null || n.offsetY == null || !n.width || !n.height) return [];
+      return [{ id: s.id, color: s.color, x: (n.offsetX - n.width / 2) * z - h - 4, y: (n.offsetY - n.height / 2) * z - v - 4, w: n.width * z + 8, h: n.height * z + 8 }];
+    });
+  });
 
   private readonly d = viewChild.required<DiagramComponent>('d');
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
@@ -194,6 +239,10 @@ export class DiagramaComponent {
   constructor() {
     // Syncfusion no deja tomar etiquetas con el pan activo: se apaga solo mientras se presiona sobre una (fase de captura,
     // antes que el diagrama) y se vuelve a prender al soltar.
+    this.host.addEventListener('pointermove', (e: PointerEvent) => {
+      const r = this.host.getBoundingClientRect(), { z, h, v } = this.vista();
+      this.cursor.emit({ x: Math.round((e.clientX - r.left + h) / z), y: Math.round((e.clientY - r.top + v) / z) });
+    });
     this.host.addEventListener('pointerdown', (e: PointerEvent) => {
       const id = (e.target as Element).closest('[id^="f_"]')?.id ?? '';
       const enEtiqueta = this.ordenable() && this.d().connectors.some(c => c.annotations?.[0]?.id && id.startsWith(`${c.id}_${c.annotations[0].id}`));
@@ -230,6 +279,17 @@ export class DiagramaComponent {
       if (n.offsetX !== x || n.offsetY !== y) { n.offsetX = x; n.offsetY = y; }
     }
     this.d().dataBind();
+    this.cuadro.update(c => c + 1);
+  }
+
+  /// Otra persona arrastra una caja: se la ve moverse. La posición final llega al guardar (posiciones).
+  moverRemoto(id: string, x: number, y: number) {
+    const n = this.listo() && !this.arrastrando ? (this.d().nameTable as Record<string, NodeModel>)[aDiagrama(id)] : undefined;
+    if (!n) return;
+    n.offsetX = x + (n.width ?? 0) / 2;
+    n.offsetY = y + (n.height ?? 0) / 2;
+    this.d().dataBind();
+    this.cuadro.update(c => c + 1);
   }
 
   private reconstruir() { this.construir(this.nodos(), this.flechas(), this.posiciones(), this.editable(), this.claveVista()); }
@@ -252,6 +312,7 @@ export class DiagramaComponent {
       this.restaurarVista(clave);
     }
     this.marcar(this.seleccionado());
+    this.cuadro.update(c => c + 1);
   }
 
   private nodo(n: NodoVista, p: { x: number; y: number }, editable: boolean, c: Record<string, string>): NodeModel {
@@ -352,6 +413,11 @@ export class DiagramaComponent {
   alMover(e: IDraggingEventArgs) {
     const d = this.d();
     if (e.state === 'Start' && !this.arrastrando) { this.arrastrando = true; this.enArrastre.emit(true); }
+    // En Progress, newValue trae solo el centro; el tamaño sale de la caja (source es el selector o la caja misma).
+    const s = e.newValue, n = (e.source?.nodes?.length === 1 ? e.source.nodes[0] : e.source) as NodeModel | undefined;
+    if (e.state === 'Progress' && n?.id?.startsWith('n_') && s?.offsetX != null && s.offsetY != null)
+      this.arrastre.emit({ id: deDiagrama(n.id), x: Math.round(s.offsetX - (n.width ?? 0) / 2), y: Math.round(s.offsetY - (n.height ?? 0) / 2) });
+    this.cuadro.update(c => c + 1);
     if (e.state !== 'Completed') return;
     for (const n of d.nodes) {
       if (!n.id || n.offsetX == null || n.offsetY == null) continue;
@@ -501,6 +567,7 @@ export class DiagramaComponent {
 
   alDesplazar() {
     const s = this.d().scrollSettings;
+    this.vista.set({ z: s.currentZoom ?? 1, h: s.horizontalOffset ?? 0, v: s.verticalOffset ?? 0 });
     this.tip.set(null);
     this.porcentaje.set(Math.round((s.currentZoom ?? 1) * 100));
     clearTimeout(this.vistaT);

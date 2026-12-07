@@ -114,7 +114,8 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
           <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [contenedor]="store.tipoNivel()" [posiciones]="layout().posiciones"
             [editable]="store.editable()" [ordenable]="store.ordenable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()" [etiquetas]="store.etiquetasGuardadas()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" (tramosMovidos)="store.guardarTramos(store.nivel(), $event)" (etiquetasMovidas)="store.guardarEtiquetas(store.nivel(), $event)"
-            (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" (enArrastre)="enArrastre($event)" />
+            (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" (enArrastre)="enArrastre($event)"
+            [remotos]="remotos()" [seleccionAjena]="seleccionAjena()" (cursor)="store.presencia.cursor($event.x, $event.y)" (arrastre)="store.presencia.arrastre($event.id, $event.x, $event.y)" />
           <app-pendientes />
         </div>
         <app-panel />
@@ -196,6 +197,14 @@ export class EditorComponent {
       ...p.abiertos.map(a => ({ id: a.id, texto: `${a.codigo ?? 'Sin código'} · ${etiquetaEstado(a.estado).toLowerCase()}` })),
     ];
   });
+  private readonly ahora = signal(Date.now());
+  /// Presencia en vivo: solo lo de las personas que están en el mismo nivel.
+  private readonly enMiNivel = computed(() => this.store.presencia.presentes().filter(p => p.nivel === this.store.nivel()));
+  readonly remotos = computed(() => {
+    const cur = this.store.presencia.cursores(), ahora = this.ahora();
+    return this.enMiNivel().flatMap(p => { const c = cur[p.usuarioId]; return c && ahora - c.t < 15_000 ? [{ usuarioId: p.usuarioId, nombre: p.nombre, color: p.color, x: c.x, y: c.y }] : []; });
+  });
+  readonly seleccionAjena = computed(() => this.enMiNivel().flatMap(p => p.seleccion.map(id => ({ id, color: p.color }))));
   /// Componentes cuya posición calculada ya se guardó en esta apertura (se guarda una sola vez).
   private readonly ordenados = new Set<string>();
 
@@ -209,7 +218,10 @@ export class EditorComponent {
     const p = this.store.presencia;
     p.alCambio = () => this.store.alCambio();
     p.alMovido = (nivel, cambios) => { if (this.store.alMovido(nivel, cambios)) this.diagrama()?.redibujar(); };
-    inject(DestroyRef).onDestroy(() => { p.alCambio = p.alMovido = () => undefined; void p.salir(); });
+    p.alArrastre = (_u, id, x, y) => this.diagrama()?.moverRemoto(id, x, y);
+    // Un cursor sin mensajes por 15 s se oculta: se revisa cada 5 s.
+    const reloj = setInterval(() => this.ahora.set(Date.now()), 5000);
+    inject(DestroyRef).onDestroy(() => { clearInterval(reloj); p.alCambio = p.alMovido = p.alArrastre = () => undefined; void p.salir(); });
     effect(() => { const n = this.store.nivel(); untracked(() => p.nivel(n)); });
     effect(() => { const s = this.store.seleccion(); untracked(() => p.seleccion(s ? [s.id] : [])); });
     // El estado de los DEPLOY cambia al aprobar o desplegar: se relee con cada diseño cargado.

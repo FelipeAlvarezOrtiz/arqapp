@@ -29,6 +29,9 @@
   --presencia-4: light-dark(#0D9488, #2DD4BF);
   --presencia-5: light-dark(#7C3AED, #A78BFA);
   --presencia-6: light-dark(#DB2777, #F472B6);
+  /* Texto sobre el color de una persona (en oscuro los colores son claros) y relleno del cursor ajeno. */
+  --sobre-presencia: light-dark(#FFFFFF, #0E1420);
+  --cursor-relleno: #FFFFFF;
   --delbg: light-dark(#FDECEA, #2E1515);
   /* Métodos HTTP: colores propios, fijos en todos los temas (no siguen a --accent). */
   --m-get: light-dark(#15803D, #4ADE80);

@@ -51,6 +51,9 @@ export class PresenciaService {
   }
 
   nivel(id: string | null) { this.enviar('Nivel', id); }
+  /// Cursor y arrastre: a lo más uno cada 50 ms (~20 por segundo); gana el último.
+  cursor(x: number, y: number) { this.limitar('Cursor', [x, y]); }
+  arrastre(id: string, x: number, y: number) { this.limitar('Arrastre', [id, x, y]); }
   seleccion(ids: string[]) { this.enviar('Seleccion', ids); }
 
   async pasarAEditar() {
@@ -69,6 +72,17 @@ export class PresenciaService {
   }
 
   private limpiar() { this.todos.set([]); this.cursores.set({}); this.conexionId.set(null); this.sinCupo.set(false); this.cupoLibre.set(false); }
+
+  private readonly porEnviar = new Map<string, unknown[]>();
+  private limitarT?: ReturnType<typeof setTimeout>;
+  private limitar(metodo: string, args: unknown[]) {
+    this.porEnviar.set(metodo, args);
+    this.limitarT ??= setTimeout(() => {
+      this.limitarT = undefined;
+      this.porEnviar.forEach((a, m) => this.enviar(m, ...a));
+      this.porEnviar.clear();
+    }, 50);
+  }
 
   private enviar(metodo: string, ...args: unknown[]) {
     if (this.hub?.state === HubConnectionState.Connected && this.deployId) this.hub.send(metodo, ...args).catch(() => undefined);
