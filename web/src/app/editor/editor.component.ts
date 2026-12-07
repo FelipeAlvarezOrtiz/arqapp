@@ -1,4 +1,4 @@
-import { Component, DestroyRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { apiProyectosGet } from '../api/fn/api/api-proyectos-get';
@@ -25,6 +25,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
   selector: 'app-editor',
   imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent, AgregarCatalogoDialog, AvataresComponent],
   providers: [DisenoStore],
+  host: { '[class.pc]': 'pantallaCompleta()' },
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; }
     .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
@@ -46,6 +47,10 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
     @media (max-width: 900px) { .app { flex-wrap: wrap; overflow: auto; } }
     .mid { flex: 1; display: flex; flex-direction: column; min-height: 0; }
     app-diagrama { flex: 1; min-height: 0; }
+    /* Lienzo a pantalla completa: solo migas (con avatares y salir), paleta y lienzo. */
+    :host(.pc) { background: var(--bg); }
+    :host(.pc) .barra, :host(.pc) .ro, :host(.pc) .asis, :host(.pc) app-panel, :host(.pc) app-pendientes { display: none; }
+    .crumbs app-avatares { margin-left: 8px; }
     .hallazgos { position: fixed; right: 16px; bottom: 16px; z-index: 30; width: min(420px, 92vw); max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
     .hcab { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
     .hall { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; background: var(--ink); color: var(--surface); border-radius: 8px; font-size: 13px; line-height: 1.4; }
@@ -68,6 +73,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <app-avatares />
         <label class="tg"><input type="checkbox" switch [checked]="store.ocultarBaja()" (change)="store.ocultarBaja.set($any($event.target).checked)" /> Esconder borrados</label>
         <app-estado />
+        <button class="btn" type="button" title="Solo el lienzo, a pantalla completa (F). Esc para salir." (click)="alternarPantallaCompleta()">Pantalla completa</button>
         <button class="btn" type="button" title="Revisa datos mínimos y reglas (endpoints sin pasos, colas sin consumidor…). Solo informa: no bloquea." (click)="store.validar()">Validar arquitectura</button>
         <!-- aria-disabled y no disabled: sigue enfocable y el tooltip explica por qué no se puede -->
         <button class="btn" type="button" [attr.aria-disabled]="!conPaquete()"
@@ -91,6 +97,10 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
           <span class="s">›</span><button class="c mono" type="button" [class.cur]="ultimo" (click)="store.irANivel(c.id)">{{ nombre(c) }}</button>
         }
         <span class="lvl">{{ nivelTexto() }}</span>
+        @if (pantallaCompleta()) {
+          <app-avatares />
+          <button class="back" type="button" title="Esc" (click)="alternarPantallaCompleta()">Salir de pantalla completa</button>
+        }
       </nav>
       @if (d.desactualizado) {
         <div class="ro">Otro diseño llegó a producción. Actualiza antes de desplegar.
@@ -205,6 +215,9 @@ export class EditorComponent {
     return this.enMiNivel().flatMap(p => { const c = cur[p.usuarioId]; return c && ahora - c.t < 15_000 ? [{ usuarioId: p.usuarioId, nombre: p.nombre, color: p.color, x: c.x, y: c.y }] : []; });
   });
   readonly seleccionAjena = computed(() => this.enMiNivel().flatMap(p => p.seleccion.map(id => ({ id, color: p.color }))));
+  /// Lienzo a pantalla completa (Fullscreen API sobre el editor; si el navegador no lo permite, el mismo modo dentro de la ventana).
+  readonly pantallaCompleta = signal(false);
+  private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
   /// Componentes cuya posición calculada ya se guardó en esta apertura (se guarda una sola vez).
   private readonly ordenados = new Set<string>();
 
@@ -213,6 +226,10 @@ export class EditorComponent {
     const tecla = (e: KeyboardEvent) => this.tecla(e);
     document.addEventListener('keydown', tecla, true);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', tecla, true));
+    // Esc del navegador (o F11) también saca de la pantalla completa.
+    const alSalir = () => { if (!document.fullscreenElement) this.pantallaCompleta.set(false); };
+    document.addEventListener('fullscreenchange', alSalir);
+    inject(DestroyRef).onDestroy(() => { document.removeEventListener('fullscreenchange', alSalir); if (document.fullscreenElement === this.host) void document.exitFullscreen(); });
     effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); void this.store.presencia.entrar(id); }); });
     // Presencia en vivo: lo que hacen las demás personas llega por el hub.
     const p = this.store.presencia;
@@ -250,6 +267,16 @@ export class EditorComponent {
   enArrastre(si: boolean) {
     if (si) this.store.arrastrando.set(true);
     else if (this.store.soltar()) this.diagrama()?.redibujar();
+  }
+
+  async alternarPantallaCompleta() {
+    if (this.pantallaCompleta()) {
+      this.pantallaCompleta.set(false);
+      if (document.fullscreenElement) await document.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    this.pantallaCompleta.set(true);
+    await this.host.requestFullscreen?.().catch(() => undefined); // sin permiso o sin soporte: queda el modo dentro de la ventana
   }
 
   async pasarAEditar() { if (!(await this.store.presencia.pasarAEditar())) this.store.avisar('Ya no hay cupo libre.'); }
@@ -294,6 +321,8 @@ export class EditorComponent {
     if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) void this.store.rehacer(); else void this.store.deshacer(); return; }
     if (ctrl && k === 'k') { e.preventDefault(); this.abrirCrear(null); return; }
     if (e.key === 'Delete' || e.key === 'Supr') { e.stopPropagation(); this.borrarSeleccion(); return; }
+    if (k === 'f' && !ctrl && !e.altKey) { e.preventDefault(); void this.alternarPantallaCompleta(); return; }
+    if (e.key === 'Escape' && this.pantallaCompleta() && !document.fullscreenElement) { this.pantallaCompleta.set(false); return; }
     if (e.key === 'Escape' && this.store.nivel()) this.store.subir();
   }
 }
