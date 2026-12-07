@@ -10,7 +10,7 @@ namespace ArqApp.Negocio.Proyectos;
 /// Nada se borra: quitar marca quién y cuándo; volver a sumar crea una pertenencia nueva.
 public sealed class Miembros
 {
-    public sealed class Handler(AppDbContext db, Acceso acceso, ContextoOperacion firma, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, ContextoOperacion firma, TimeProvider reloj, ArqApp.Negocio.EnVivo.Presencia presencia)
     {
         public async Task<Result<Unit>> Agregar(Guid proyectoId, Guid usuarioId, CancellationToken ct)
         {
@@ -20,6 +20,7 @@ public sealed class Miembros
             {
                 db.Miembros.Add(new MiembroProyecto { Id = Guid.NewGuid(), ProyectoId = proyectoId, UsuarioId = usuarioId, CreadoEn = reloj.GetUtcNow() });
                 await db.SaveChangesAsync(ct);
+                await presencia.ReevaluarAsync(usuarioId, ct); // si tenía un diseño del proyecto abierto, puede pasar a editar
             }
             return permiso;
         }
@@ -34,6 +35,7 @@ public sealed class Miembros
                 vigente.QuitadoEn = reloj.GetUtcNow();
                 vigente.QuitadoPor = firma.UsuarioId;
                 await db.SaveChangesAsync(ct);
+                await presencia.ReevaluarAsync(usuarioId, ct); // sus diseños abiertos del proyecto pasan a solo lectura
             }
             return permiso;
         }

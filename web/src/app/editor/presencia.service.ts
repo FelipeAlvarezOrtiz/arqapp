@@ -94,6 +94,9 @@ export class PresenciaService {
     h.on('Cambio', () => this.alCambio());
     h.on('Movido', (nivel: string | null, cambios: Record<string, unknown>) => this.alMovido(nivel, cambios));
     h.on('CupoLibre', () => this.cupoLibre.set(true));
+    // Le cambiaron el rol o la pertenencia al proyecto: pasa a mirar (o a editar) sin recargar.
+    // Se recarga para que los permisos del diseño (y el motivo de solo lectura) queden al día.
+    h.on('Permiso', (e: Entrada) => { this.edita.set(e.edita); this.sinCupo.set(e.sinCupo); if (e.edita) this.cupoLibre.set(false); this.alCambio(); });
     h.on('Cursor', (u: string, x: number, y: number) => this.cursores.update(c => ({ ...c, [u]: { x, y, t: Date.now() } })));
     h.on('Arrastre', (u: string, id: string, x: number, y: number) => this.alArrastre(u, id, x, y));
     // Al reconectar (corte de red, reinicio de la API) el servidor ya no recuerda nada: se vuelve a entrar y se recarga lo perdido.

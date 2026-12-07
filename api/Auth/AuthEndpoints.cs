@@ -46,10 +46,11 @@ public static class AuthEndpoints
             return Results.Problem("Email o contraseña incorrectos.", statusCode: StatusCodes.Status401Unauthorized);
         }).RequireRateLimiting("login");
 
-        g.MapPost("/logout", async (ClaimsPrincipal p, SignInManager<Usuario> sm) =>
+        g.MapPost("/logout", async (ClaimsPrincipal p, SignInManager<Usuario> sm, ArqApp.Negocio.EnVivo.Presencia presencia) =>
         {
             // La cookie es un ticket autocontenido: cambiar el sello la invalida en el servidor, no solo en el navegador.
-            if (await sm.UserManager.GetUserAsync(p) is { } u) await sm.UserManager.UpdateSecurityStampAsync(u);
+            // Las conexiones en vivo no pasan por la cookie en cada mensaje: se cierran aquí.
+            if (await sm.UserManager.GetUserAsync(p) is { } u) { await sm.UserManager.UpdateSecurityStampAsync(u); presencia.Cerrar(u.Id); }
             await sm.SignOutAsync();
             return Results.NoContent();
         }).RequireAuthorization();

@@ -1,3 +1,5 @@
+using ArqApp.Negocio.Comun;
+using ArqApp.Operaciones;
 using Microsoft.AspNetCore.SignalR;
 
 namespace ArqApp.Negocio.EnVivo;
@@ -5,7 +7,7 @@ namespace ArqApp.Negocio.EnVivo;
 /// Quién está en cada diseño, en memoria (spec de presencia en vivo): efímera, nunca va a la base.
 /// Cupo y color van por usuario: la misma persona con dos pestañas ocupa un cupo y tiene un solo avatar.
 /// shortcut: una sola instancia de la API; con varias, va el backplane de Redis de SignalR.
-public sealed class Presencia(IHubContext<DisenoHub> hub)
+public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory scopes)
 {
     public const int MaxEditando = 6;
     private const int Colores = 6;
@@ -92,15 +94,35 @@ public sealed class Presencia(IHubContext<DisenoHub> hub)
 
     public IReadOnlyList<Conexion> Todas() { lock (_l) return _con.Values.ToList(); }
 
-    /// Ya no tiene permiso de edición en ese diseño: pasa a mirar. Devuelve si dejó un cupo libre.
-    public bool DejarDeEditar(Guid deployId, Guid usuarioId)
+    /// Cierra todas las conexiones de la persona (logout, cuenta bloqueada). OnDisconnectedAsync la saca de cada diseño.
+    public void Cerrar(Guid usuarioId)
     {
-        lock (_l)
+        foreach (var c in DeUsuario(usuarioId)) c.Ctx.Abort();
+    }
+
+    /// Cambió su rol o su pertenencia a un proyecto: se recalcula si edita en cada diseño abierto, sin expulsarla
+    /// (cualquier sesión puede ver cualquier diseño). Quien deja de editar pasa a mirar y libera su cupo.
+    public async Task ReevaluarAsync(Guid usuarioId, CancellationToken ct = default)
+    {
+        foreach (var g in DeUsuario(usuarioId).GroupBy(c => (c.DeployId, c.ProyectoId)))
         {
-            if (!_part.TryGetValue((deployId, usuarioId), out var p)) return false;
-            var liberado = p.Edita;
-            (p.PuedeEditar, p.Edita) = (false, false);
-            return liberado;
+            bool puede;
+            using (var scope = scopes.CreateScope())
+            {
+                scope.ServiceProvider.GetRequiredService<ContextoOperacion>().UsuarioId = usuarioId;
+                puede = await scope.ServiceProvider.GetRequiredService<Acceso>().EditaAsync(g.Key.ProyectoId, ct);
+            }
+            bool edita, liberado;
+            lock (_l)
+            {
+                if (!_part.TryGetValue((g.Key.DeployId, usuarioId), out var p)) continue;
+                var antes = p.Edita;
+                p.PuedeEditar = puede;
+                p.Edita = puede && (antes || Editando(g.Key.DeployId) < MaxEditando);
+                (edita, liberado) = (p.Edita, antes && !p.Edita);
+            }
+            await hub.Clients.Clients(g.Select(c => c.Id).ToList()).SendAsync("Permiso", new Entrada(0, edita, puede && !edita), ct);
+            await AvisarAsync(g.Key.DeployId, liberado);
         }
     }
 

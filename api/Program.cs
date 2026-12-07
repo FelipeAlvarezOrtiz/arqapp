@@ -33,6 +33,7 @@ builder.Services.AddScoped<Copiador>();
 builder.Services.AddScoped<Mezcla>();
 builder.Services.AddScoped<AvisoCambios>();
 builder.Services.AddSingleton<Presencia>();
+builder.Services.AddHostedService<RevisarSesiones>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ArqApp.Negocio.CatalogoGlobal.Candidatas>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
