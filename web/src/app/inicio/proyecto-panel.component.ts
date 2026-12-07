@@ -1,19 +1,24 @@
-import { Component, ElementRef, afterNextRender, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../api/api';
 import { apiProyectosIdBajaPut } from '../api/fn/api/api-proyectos-id-baja-put';
 import { apiProyectosIdDelete } from '../api/fn/api/api-proyectos-id-delete';
+import { apiProyectosIdMiembrosUsuarioIdDelete } from '../api/fn/api/api-proyectos-id-miembros-usuario-id-delete';
+import { apiProyectosIdMiembrosUsuarioIdPut } from '../api/fn/api/api-proyectos-id-miembros-usuario-id-put';
 import { apiProyectosIdObsolescenciaPut } from '../api/fn/api/api-proyectos-id-obsolescencia-put';
-import { ProyectoResumen } from '../api/models';
+import { apiUsuariosPersonasGet } from '../api/fn/api/api-usuarios-personas-get';
+import { MiembroResumen, Persona, ProyectoResumen } from '../api/models';
 import { avisoProyecto, diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
-import { mensajeError } from '../core/sesion.service';
+import { dirigeProyecto, editaProyecto } from '../core/permisos';
+import { SesionService, mensajeError } from '../core/sesion.service';
 import { ConfirmarDialog } from '../editor/confirmar.dialog';
 import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
+import { ParticipantesDialog } from './participantes.dialog';
 
-/// Detalle de un proyecto a la derecha de la grilla, como el panel del editor: diseños, dependencias en retiro y ciclo de vida.
+/// Detalle de un proyecto a la derecha de la grilla, como el panel del editor: diseños, miembros, dependencias en retiro y ciclo de vida.
 @Component({
   selector: 'app-proyecto-panel',
-  imports: [RouterLink, ConfirmarDialog, BorrarProyectoDialog],
+  imports: [RouterLink, ConfirmarDialog, BorrarProyectoDialog, ParticipantesDialog],
   host: { tabindex: '-1', role: 'region', '[attr.aria-label]': '"Detalle de " + proyecto().nombre', '(keydown.escape)': 'cerrar.emit()' },
   styles: `
     :host { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: auto; outline: none; }
@@ -43,6 +48,10 @@ import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
     .estado { font-size: 14px; color: var(--ink); }
     .estado.baja { color: var(--del); }
     .estado.proy { color: var(--mod); }
+    .miembro { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 32px; }
+    .miembro .nom { flex: 1; }
+    .sumar { display: flex; gap: 8px; flex-wrap: wrap; }
+    .sumar select { flex: 1; min-width: 0; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; }
   `,
   template: `
     @let p = proyecto();
@@ -81,6 +90,26 @@ import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
           <button class="link ver" type="button" (click)="verDisenos.emit()">Ver los {{ p.abiertos.length + p.desplegados.length }} diseños</button>
         }
       </div>
+    </section>
+
+    <section>
+      <h3>Miembros</h3>
+      @for (m of p.miembros; track m.id) {
+        <div class="miembro">
+          <span class="nom">{{ m.nombre }}</span><span class="chip">{{ m.rol }}</span>
+          @if (gestiona(m)) { <button class="link" type="button" [disabled]="ocupado()" [attr.aria-label]="'Quitar a ' + m.nombre" (click)="quitar(m)">Quitar</button> }
+        </div>
+      } @empty { <p>Sin miembros: solo Administración y Arquitectura lo editan.</p> }
+      @if (candidatos().length) {
+        <form class="sumar" (submit)="$event.preventDefault(); sumar(quien.value)">
+          <select #quien aria-label="Persona para sumar al proyecto" required>
+            @for (c of candidatos(); track c.id) { <option [value]="c.id">{{ c.nombre }} · {{ c.rol }}</option> }
+          </select>
+          <button class="btn" type="submit" [disabled]="ocupado()">Sumar</button>
+        </form>
+      }
+      <p>JP y Dev editan solo los proyectos donde son miembros; el JP además aprueba, despliega y suma devs.</p>
+      <div class="fila"><button class="link ver" type="button" (click)="verParticipantes.set(true)">Ver quiénes han participado</button></div>
     </section>
 
     @if (p.dependencias.length) {
@@ -124,6 +153,7 @@ import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
       @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     </section>
 
+    @if (verParticipantes()) { <app-participantes [proyecto]="p" (cerrar)="verParticipantes.set(false)" /> }
     @if (confirmar() === 'baja') {
       <app-confirmar titulo="Dar de baja {{ p.nombre }}" boton="Dar de baja" (aceptar)="baja(true)" (cerrar)="confirmar.set(null)"
         texto="Deja de verse para todos salvo Administración y Arquitectura. Se conserva su historia y se puede reactivar." />
@@ -138,7 +168,6 @@ import { BorrarProyectoDialog } from './borrar-proyecto.dialog';
 export class ProyectoPanelComponent {
   private readonly api = inject(Api);
   readonly proyecto = input.required<ProyectoResumen>();
-  readonly editor = input(false);
   readonly gobernar = input(false);
   readonly admin = input(false);
   readonly cerrar = output<void>();
@@ -146,7 +175,18 @@ export class ProyectoPanelComponent {
   readonly nuevoDiseno = output<void>();
   readonly verDisenos = output<void>();
 
+  private readonly yo = inject(SesionService).usuario;
+  readonly editor = computed(() => editaProyecto(this.yo(), this.proyecto().miembros));
+  readonly dirige = computed(() => dirigeProyecto(this.yo(), this.proyecto().miembros));
+  /// Personas activas para sumar: Administrador y Arquitecto asignan JP y Dev; el JP del proyecto, solo devs.
+  private readonly personas = signal<Persona[]>([]);
+  readonly candidatos = computed(() => {
+    const ids = new Set(this.proyecto().miembros.map(m => m.id));
+    const roles = this.gobernar() ? ['JP', 'Dev'] : this.dirige() ? ['Dev'] : [];
+    return this.personas().filter(x => roles.includes(x.rol) && !ids.has(x.id));
+  });
   readonly primeros = computed(() => this.proyecto().abiertos.slice(0, 3));
+  readonly verParticipantes = signal(false);
   readonly confirmar = signal<'baja' | 'borrar' | 'borrar2' | null>(null);
   readonly ocupado = signal(false);
   readonly error = signal('');
@@ -158,7 +198,17 @@ export class ProyectoPanelComponent {
   constructor() {
     const el = inject(ElementRef<HTMLElement>);
     afterNextRender(() => el.nativeElement.focus()); // el foco llega al panel al abrirlo
+    effect(() => {
+      if (this.dirige() && !this.proyecto().baja && !this.personas().length)
+        this.api.invoke(apiUsuariosPersonasGet).then(l => this.personas.set(l), () => {});
+    });
   }
+
+  gestiona(m: MiembroResumen) { return !this.proyecto().baja && (this.gobernar() || (this.dirige() && m.rol === 'Dev')); }
+  sumar(usuarioId: string) {
+    if (usuarioId) void this.ejecutar(() => this.api.invoke(apiProyectosIdMiembrosUsuarioIdPut, { id: this.proyecto().id, usuarioId }));
+  }
+  quitar(m: MiembroResumen) { void this.ejecutar(() => this.api.invoke(apiProyectosIdMiembrosUsuarioIdDelete, { id: this.proyecto().id, usuarioId: m.id })); }
 
   valor(e: Event) { return (e.target as HTMLInputElement).value; }
 

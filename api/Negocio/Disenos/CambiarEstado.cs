@@ -20,7 +20,7 @@ public sealed class CambiarEstado
         && await db.Proyectos.AnyAsync(p => p.Id == d.ProyectoId && p.Origen == OrigenProyecto.AsIs, ct)
         && !await db.Deploys.AnyAsync(x => x.ProyectoId == d.ProyectoId && x.Estado == EstadoDeploy.Desplegado, ct);
 
-    public sealed class Handler(AppDbContext db, CatalogoTipos cat, Vigencia vigencia, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, CatalogoTipos cat, Vigencia vigencia, TimeProvider reloj)
     {
         public async Task<Result<Unit>> Handle(Guid deployId, CambiarEstadoCommand c, CancellationToken ct)
         {
@@ -37,6 +37,11 @@ public sealed class CambiarEstado
             };
             var confirmaAsIs = (a, b) == (EstadoDeploy.Borrador, EstadoDeploy.Desplegado) && await AsIsPorConfirmarAsync(db, d, ct);
             if (!permitida && !confirmaAsIs) return Result<Unit>.Conflict($"No se puede pasar de {a} a {b}.");
+            // El Dev envía a revisión, la devuelve y confirma el as-is; aprobar, desplegar y reabrir es del JP del proyecto.
+            var delDev = confirmaAsIs || (a, b) is (EstadoDeploy.Borrador, EstadoDeploy.EnRevision) or (EstadoDeploy.EnRevision, EstadoDeploy.Borrador);
+            if (!await acceso.EditaAsync(d.ProyectoId, ct)) return Acceso.Prohibido<Unit>();
+            if (!delDev && !await acceso.DirigeAsync(d.ProyectoId, ct))
+                return Result<Unit>.Forbidden("Solo el JP del proyecto (o Administrador y Arquitecto) aprueba, despliega y reabre.");
 
             if (b == EstadoDeploy.Aprobado || confirmaAsIs)
             {

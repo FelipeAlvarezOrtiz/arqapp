@@ -1,4 +1,5 @@
-import { Component, ElementRef, OnInit, afterNextRender, computed, input, output, viewChild } from '@angular/core';
+import { Component, OnInit, computed, input, output } from '@angular/core';
+import { ModalDirective } from '../core/modal.directive';
 import { FormsModule } from '@angular/forms';
 import { Catalogo } from '../core/catalogo.service';
 
@@ -8,15 +9,14 @@ export interface NuevoElemento { tipo: string; nombre: string; props: Record<str
 /// Sin `tipo` es el alta rápida de Ctrl+K: se escribe "api pagos-api".
 @Component({
   selector: 'app-crear',
-  imports: [FormsModule],
-  host: { '(document:keydown.escape)': 'cerrar.emit()' },
+  imports: [FormsModule, ModalDirective],
   template: `
-    <div class="ov" (click)="$event.target === $event.currentTarget && cerrar.emit()">
-      <form class="modal sm" (submit)="$event.preventDefault()" (keydown.enter)="alEnter($event)" role="dialog" aria-modal="true" aria-labelledby="cr-t">
+    <dialog appModal #dlg class="modal sm" closedby="closerequest" aria-labelledby="cr-t" (close)="cerrar.emit()">
+      <form (submit)="$event.preventDefault()" (keydown.enter)="alEnter($event)">
         @if (tipo(); as t) {
-          <div class="mh"><h2 id="cr-t">Nuevo · {{ catalogo().tipos[t].etiqueta }}</h2><p>Solo lo mínimo. El resto lo completas en el panel.</p></div>
+          <div class="mh"><h1 id="cr-t">Nuevo · {{ catalogo().tipos[t].etiqueta }}</h1><p>Solo lo mínimo. El resto lo completas en el panel.</p></div>
           <div class="mb">
-            <label>{{ t === 'endpoint' ? 'Ruta' : 'Nombre' }}<input #primero class="mono" name="nombre" [(ngModel)]="nombre" required [placeholder]="t === 'endpoint' ? '/cobros' : t === 'tabla' ? 'POLIZA' : 'ej: pagos-api'" /></label>
+            <label>{{ t === 'endpoint' ? 'Ruta' : 'Nombre' }}<input autofocus class="mono" name="nombre" [(ngModel)]="nombre" required [placeholder]="t === 'endpoint' ? '/cobros' : t === 'tabla' ? 'POLIZA' : 'ej: pagos-api'" /></label>
             @if (campoClave(); as f) {
               <label>{{ f.etiqueta }}
                 @if (f.opciones.length) {
@@ -26,19 +26,19 @@ export interface NuevoElemento { tipo: string; nombre: string; props: Record<str
             }
           </div>
         } @else {
-          <div class="mh"><h2 id="cr-t">Agregar rápido</h2><p>Escribe el tipo y el nombre, por ejemplo «{{ ejemplo() }}».</p></div>
+          <div class="mh"><h1 id="cr-t">Agregar rápido</h1><p>Escribe el tipo y el nombre, por ejemplo «{{ ejemplo() }}».</p></div>
           <div class="mb">
-            <label>Tipo y nombre<input #primero class="mono" name="rapido" [(ngModel)]="rapido" required /></label>
+            <label>Tipo y nombre<input autofocus class="mono" name="rapido" [(ngModel)]="rapido" required /></label>
             <p class="note">Tipos aquí: {{ permitidos().join(', ') }}</p>
             @if (errorRapido) { <p class="error" role="alert">{{ errorRapido }}</p> }
           </div>
         }
         <div class="mf">
-          <button type="button" class="btn" (click)="cerrar.emit()">Cancelar</button>
+          <button type="button" class="btn" (click)="dlg.close()">Cancelar</button>
           <button class="btn pri" type="button" (click)="crear()">Crear</button>
         </div>
       </form>
-    </div>
+    </dialog>
   `,
 })
 export class CrearDialog implements OnInit {
@@ -48,7 +48,6 @@ export class CrearDialog implements OnInit {
   readonly permitidos = input<string[]>([]);
   readonly cerrar = output<void>();
   readonly crearElemento = output<NuevoElemento>();
-  private readonly primero = viewChild<ElementRef<HTMLInputElement>>('primero');
 
   nombre = '';
   clave = '';
@@ -61,8 +60,6 @@ export class CrearDialog implements OnInit {
     return t === 'endpoint' ? tc.campos.find(f => f.clave === 'method') ?? null : tc.campoClave ? tc.campos.find(f => f.clave === tc.campoClave) ?? null : null;
   });
   readonly ejemplo = computed(() => (this.permitidos().includes('api') ? 'api pagos-api' : `${this.permitidos()[0] ?? 'tabla'} NOMBRE`));
-
-  constructor() { afterNextRender(() => this.primero()?.nativeElement.focus()); }
 
   ngOnInit() { this.clave = this.campoClave()?.opciones[0] ?? ''; }
 

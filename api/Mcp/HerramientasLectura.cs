@@ -28,7 +28,9 @@ public static class Herramienta
     public static void ExigirEditor(IHttpContextAccessor http)
     {
         var u = http.HttpContext?.User;
-        if (u is null || !(u.IsInRole(Roles.Administrador) || u.IsInRole(Roles.Editor))) throw new McpException("Tu rol no permite editar.");
+        // Primera puerta, por rol; la pertenencia al proyecto la revisa cada caso de uso (Acceso).
+        if (u is null || !(u.IsInRole(Roles.Administrador) || u.IsInRole(Roles.Arquitecto) || u.IsInRole(Roles.JP) || u.IsInRole(Roles.Dev)))
+            throw new McpException("Tu rol no permite editar.");
     }
 }
 

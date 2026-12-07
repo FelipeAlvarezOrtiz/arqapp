@@ -1,5 +1,7 @@
 using ArqApp.Datos;
+using ArqApp.Auth;
 using ArqApp.Negocio.Comun;
+using ArqApp.Operaciones;
 
 namespace ArqApp.Negocio.Proyectos;
 
@@ -8,7 +10,7 @@ public sealed class CrearProyecto
     public sealed record CrearProyectoCommand(string Nombre, string? Descripcion, OrigenProyecto Origen);
     public sealed record CrearProyectoResponse(Guid ProyectoId, Guid DisenoId);
 
-    public sealed class Handler(AppDbContext db, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, ContextoOperacion firma, TimeProvider reloj)
     {
         public async Task<Result<CrearProyectoResponse>> Handle(CrearProyectoCommand c, CancellationToken ct)
         {
@@ -21,6 +23,9 @@ public sealed class CrearProyecto
             };
             db.Add(p);
             db.Add(d);
+            // Quien lo crea queda como miembro, para seguir editándolo (un Dev que carga el as-is por MCP, por ejemplo).
+            if (firma.UsuarioId is Guid u && await acceso.RolAsync(ct) is Roles.JP or Roles.Dev)
+                db.Add(new MiembroProyecto { Id = Guid.NewGuid(), ProyectoId = p.Id, UsuarioId = u, CreadoEn = reloj.GetUtcNow() });
             await db.SaveChangesAsync(ct);
             return Result<CrearProyectoResponse>.Success(new(p.Id, d.Id));
         }

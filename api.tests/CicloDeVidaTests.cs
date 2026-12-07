@@ -45,7 +45,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Aprobar_SinCodigo_422()
     {
         var d = await Diseno(EstadoDeploy.EnRevision, codigo: null);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await Estado(c, d, "Aprobado");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
         Assert.True((await r.Content.ReadFromJsonAsync<JsonNode>())!["detalle"]!["sinCodigo"]!.GetValue<bool>());
@@ -57,7 +57,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Diseno(EstadoDeploy.EnRevision);
         var web = await _e.Componente(d, "web", "aurora-web", props: new() { ["framework"] = "Angular" });
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await Estado(c, d, "Aprobado");
         Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
         var det = (await r.Content.ReadFromJsonAsync<JsonNode>())!["detalle"]!;
@@ -70,7 +70,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Diseno(EstadoDeploy.EnRevision);
         await _e.Componente(d, "web", "aurora-web", props: Completo);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await Estado(c, d, "Aprobado")).StatusCode);
         Assert.Equal(EstadoDeploy.Aprobado, await EstadoDe(d));
     }
@@ -79,7 +79,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Reabrir_AprobadoABorrador_204()
     {
         var d = await Diseno(EstadoDeploy.Aprobado);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await Estado(c, d, "Borrador")).StatusCode);
         Assert.Equal(EstadoDeploy.Borrador, await EstadoDe(d));
     }
@@ -91,7 +91,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
         var anterior = await _e.Deploy(p, EstadoDeploy.Desplegado, _e.F.Reloj.GetUtcNow().AddDays(-1));
         await _e.Componente(anterior, "api", "polizas-api"); // pieza del mapa que el diseño no tiene
         var d = await _e.Deploy(p, EstadoDeploy.EnImplementacion, codigo: "DEPLOY-2");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await Estado(c, d, "Desplegado");
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         Assert.Equal(EstadoDeploy.EnImplementacion, await EstadoDe(d));
@@ -101,7 +101,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Desplegar_FijaDesplegadoEn()
     {
         var d = await Diseno(EstadoDeploy.EnImplementacion);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await Estado(c, d, "Desplegado")).StatusCode);
         using var db = _e.F.NuevoDb();
         var x = await db.Deploys.SingleAsync(y => y.Id == d);
@@ -117,7 +117,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Desplegado_NoAdmiteTransiciones(string destino)
     {
         var d = await Diseno(EstadoDeploy.Desplegado, desplegadoEn: _e.F.Reloj.GetUtcNow());
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.Conflict, (await Estado(c, d, destino)).StatusCode);
         Assert.Equal(EstadoDeploy.Desplegado, await EstadoDe(d));
     }
@@ -126,7 +126,7 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Transicion_Invalida_409()
     {
         var d = await Diseno(EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         // Borrador → Desplegado ya no sirve de ejemplo: el as-is sin nada desplegado se confirma directo.
         Assert.Equal(HttpStatusCode.Conflict, (await Estado(c, d, "Aprobado")).StatusCode);
     }
@@ -171,10 +171,10 @@ public sealed class CicloDeVidaTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Deshacer_Lector_403()
+    public async Task Deshacer_QA_403()
     {
         var d = await Diseno(EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Lector);
+        var c = await _e.F.ClienteComo(Roles.QA);
         Assert.Equal(HttpStatusCode.Forbidden, (await c.PostAsync($"/api/deploys/{d}/deshacer", null)).StatusCode);
     }
 

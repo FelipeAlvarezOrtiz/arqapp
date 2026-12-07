@@ -29,7 +29,7 @@ public sealed class ActualizarTests(PostgresFixture pg) : IAsyncLifetime
         var bd = await _e.Componente(d1, "db", "aurora-db", estado: EstadoCambio.Existente);
         var tabla = await _e.Componente(d1, "tabla", "POLIZA", parent: bd.Id, estado: EstadoCambio.Existente);
         await _e.Relacion(d1, ep.Id, tabla.Id, "datos");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         return new(c, p, await Crear(c, p), await Crear(c, p), api, ep, bd, tabla);
     }
 

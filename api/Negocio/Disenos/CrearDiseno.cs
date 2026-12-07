@@ -10,12 +10,13 @@ public sealed class CrearDiseno
     public sealed record CrearDisenoCommand(string Nombre);
     public sealed record CrearDisenoResponse(Guid DisenoId);
 
-    public sealed class Handler(AppDbContext db, Vigencia vigencia, Copiador copiador, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, Vigencia vigencia, Copiador copiador, TimeProvider reloj)
     {
         public async Task<Result<CrearDisenoResponse>> Handle(Guid proyectoId, CrearDisenoCommand c, CancellationToken ct)
         {
             var proyecto = await db.Proyectos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == proyectoId, ct);
             if (proyecto is null) return Result<CrearDisenoResponse>.NotFound("El proyecto no existe.");
+            if (!await acceso.EditaAsync(proyectoId, ct)) return Acceso.Prohibido<CrearDisenoResponse>();
             if (proyecto.DadoDeBajaEn is not null) return Result<CrearDisenoResponse>.Conflict("El proyecto está dado de baja.");
             if (string.IsNullOrWhiteSpace(c.Nombre)) return Result<CrearDisenoResponse>.Failure("El diseño necesita un nombre.");
 

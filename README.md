@@ -17,8 +17,9 @@ La app corre en Development a propósito: migra y siembra datos ficticios de "As
 | Cuenta | Rol |
 |---|---|
 | `admin@andina.demo` | Administrador |
-| `ana@andina.demo`, `beto@andina.demo` | Editor |
-| `rita@andina.demo` | Revisor (solo lee) |
+| `ana@andina.demo` | JP de Emisión y Siniestros (edita, aprueba y despliega) |
+| `beto@andina.demo` | Dev de Siniestros (edita; no aprueba) |
+| `rita@andina.demo` | QA (solo lee) |
 
 Qué mirar: entra como Ana a **DEPLOY-0103**. `GET /polizas/{id}` brilla en ámbar porque Siniestros también lo modifica en DEPLOY-0104. Luego, en **Catálogo**, busca `polizas` y abre "Quién la usa". Aprueba 0103 y descarga el **Paquete para la IA**. El guion completo está en [docs/demo.md](docs/demo.md).
 

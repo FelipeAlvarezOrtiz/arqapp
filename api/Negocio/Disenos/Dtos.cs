@@ -17,4 +17,8 @@ public sealed record RelacionDto(Guid Id, Guid OrigenId, Guid DestinoId, string 
 public sealed record VistaDto(Guid Id, Guid? ComponenteId, JsonObject Layout, uint Version);
 
 public sealed record DisenoDetalle(DeployDto Deploy, IReadOnlyList<ComponenteDto> Componentes, IReadOnlyList<RelacionDto> Relaciones,
-    IReadOnlyList<VistaDto> Vistas, bool Desactualizado, IReadOnlyDictionary<Guid, string[]> Pendientes, bool AsIsPorConfirmar);
+    IReadOnlyList<VistaDto> Vistas, bool Desactualizado, IReadOnlyDictionary<Guid, string[]> Pendientes, bool AsIsPorConfirmar, PermisosDiseno Permisos);
+
+/// Lo que el usuario de la sesión puede hacer en este diseño (ADR 0014): Editar = editar, enviar a revisión y confirmar el as-is;
+/// Dirigir = además aprobar, desplegar y reabrir.
+public sealed record PermisosDiseno(bool Editar, bool Dirigir);

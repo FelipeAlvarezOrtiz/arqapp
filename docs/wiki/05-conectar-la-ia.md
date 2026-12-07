@@ -25,5 +25,5 @@ La IA lee los repos, consulta el catálogo para no duplicar piezas y envía una 
 ## Herramientas
 
 - Lectura: `catalogo_tipos`, `listar_proyectos`, `listar_componentes`, `buscar_catalogo`, `listar_wiki`, `leer_wiki`.
-- Escritura (Administrador o Editor): `crear_proyecto`, `crear_diseno`, `cargar_lote`.
+- Escritura (JP o Dev miembro del proyecto, o Administrador y Arquitecto; crear un proyecto deja como miembro a quien lo crea): `crear_proyecto`, `crear_diseno`, `cargar_lote`.
 - Prompt: `cargar-asis`.

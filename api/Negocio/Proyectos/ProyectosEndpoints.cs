@@ -31,6 +31,21 @@ public static class ProyectosEndpoints
             .RequireAuthorization(Politicas.Gobernar)
             .Produces(204).ProducesProblem(404);
 
+        g.MapGet("/{id:guid}/miembros", async (Guid id, HistorialMiembros.Handler h, CancellationToken ct) =>
+                (await h.Handle(id, ct)).ToHttp())
+            .RequireAuthorization()
+            .Produces<IReadOnlyList<HistorialMiembros.Participante>>().ProducesProblem(404);
+
+        g.MapPut("/{id:guid}/miembros/{usuarioId:guid}", async (Guid id, Guid usuarioId, Miembros.Handler h, CancellationToken ct) =>
+                (await h.Agregar(id, usuarioId, ct)).ToHttp())
+            .RequireAuthorization(Politicas.Editar)
+            .Produces(204).ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
+        g.MapDelete("/{id:guid}/miembros/{usuarioId:guid}", async (Guid id, Guid usuarioId, Miembros.Handler h, CancellationToken ct) =>
+                (await h.Quitar(id, usuarioId, ct)).ToHttp())
+            .RequireAuthorization(Politicas.Editar)
+            .Produces(204).ProducesProblem(400).ProducesProblem(403).ProducesProblem(404);
+
         g.MapDelete("/{id:guid}", async (Guid id, EliminarProyecto.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, ct)).ToHttp())
             .RequireAuthorization(Politicas.Administrar)

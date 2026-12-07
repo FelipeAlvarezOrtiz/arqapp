@@ -47,7 +47,7 @@ public sealed class SemillaTests(PostgresFixture pg) : IAsyncLifetime
         var apr = await cambio.Handle(d0103, new(EstadoDeploy.Aprobado), default);
         Assert.True(apr.IsSuccess, apr.Error);
 
-        var c = await _f.ClienteComo(Roles.Lector);
+        var c = await _f.ClienteComo(Roles.QA);
         var disputas = await c.GetFromJsonAsync<ObtenerDisputas.Disputa[]>($"/api/deploys/{d0103}/disputas", Json);
         var disputa = Assert.Single(disputas!, x => db.Componentes.Single(k => k.Id == x.ComponenteId).Nombre == "/polizas/{id}");
         Assert.Equal("Siniestros", disputa.OtroProyecto);

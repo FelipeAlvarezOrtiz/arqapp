@@ -9,13 +9,13 @@ public sealed class EditarRelacion
 {
     public sealed record EditarRelacionCommand(uint Version, int? Orden, JsonObject? Props, EstadoCambio? EstadoCambio);
 
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<Unit>> Handle(Guid id, EditarRelacionCommand c, CancellationToken ct)
         {
             var e = await db.Relaciones.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (e is null) return Result<Unit>.NotFound("La relación no existe.");
-            var g = await Guardas.DisenoEditableAsync(db, e.DeployId, ct);
+            var g = await acceso.DisenoEditableAsync(e.DeployId, ct);
             if (!g.IsSuccess) return g.Como<Unit>();
 
             if (c.EstadoCambio is { } est && (e.EstadoCambio == EstadoCambio.Nuevo || est == EstadoCambio.Nuevo))

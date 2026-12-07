@@ -9,7 +9,7 @@ public sealed class AgregarDesdeCatalogo
     public sealed record AgregarDesdeCatalogoCommand(Guid PiezaId);
     public sealed record AgregarDesdeCatalogoResponse(Guid ComponenteId);
 
-    public sealed class Handler(AppDbContext db, Vigencia vigencia, Copiador copiador)
+    public sealed class Handler(AppDbContext db, Acceso acceso, Vigencia vigencia, Copiador copiador)
     {
         public async Task<Result<AgregarDesdeCatalogoResponse>> Handle(Guid deployId, AgregarDesdeCatalogoCommand c, CancellationToken ct)
         {
@@ -21,7 +21,7 @@ public sealed class AgregarDesdeCatalogo
         /// Como `Handle` pero sin guardar, para encadenar varias altas en un mismo request.
         public async Task<Result<AgregarDesdeCatalogoResponse>> AgregarAsync(Guid deployId, AgregarDesdeCatalogoCommand c, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, deployId, ct);
+            var g = await acceso.DisenoEditableAsync(deployId, ct);
             if (!g.IsSuccess) return g.Como<AgregarDesdeCatalogoResponse>();
 
             var vigentes = await vigencia.VersionesVigentesAsync();

@@ -463,6 +463,171 @@
         }
       }
     },
+    "/api/proyectos/{id}/miembros": {
+      "get": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Participante"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/proyectos/{id}/miembros/{usuarioId}": {
+      "put": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "api"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usuarioId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/proyectos/{id}": {
       "delete": {
         "tags": [
@@ -2647,7 +2812,8 @@
           "vistas",
           "desactualizado",
           "pendientes",
-          "asIsPorConfirmar"
+          "asIsPorConfirmar",
+          "permisos"
         ],
         "type": "object",
         "properties": {
@@ -2686,6 +2852,9 @@
           },
           "asIsPorConfirmar": {
             "type": "boolean"
+          },
+          "permisos": {
+            "$ref": "#/components/schemas/PermisosDiseno"
           }
         }
       },
@@ -3119,6 +3288,26 @@
       "JsonObject": {
         "type": "object"
       },
+      "MiembroResumen": {
+        "required": [
+          "id",
+          "nombre",
+          "rol"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "rol": {
+            "type": "string"
+          }
+        }
+      },
       "NuevaCuenta": {
         "required": [
           "email",
@@ -3261,6 +3450,43 @@
           }
         }
       },
+      "Participante": {
+        "required": [
+          "id",
+          "nombre",
+          "rol",
+          "desde",
+          "hasta",
+          "activo"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nombre": {
+            "type": "string"
+          },
+          "rol": {
+            "type": "string"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "hasta": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "activo": {
+            "type": "boolean"
+          }
+        }
+      },
       "PasoHistoria": {
         "required": [
           "deployId",
@@ -3309,10 +3535,26 @@
           }
         }
       },
+      "PermisosDiseno": {
+        "required": [
+          "editar",
+          "dirigir"
+        ],
+        "type": "object",
+        "properties": {
+          "editar": {
+            "type": "boolean"
+          },
+          "dirigir": {
+            "type": "boolean"
+          }
+        }
+      },
       "Persona": {
         "required": [
           "id",
-          "nombre"
+          "nombre",
+          "rol"
         ],
         "type": "object",
         "properties": {
@@ -3321,6 +3563,9 @@
             "format": "uuid"
           },
           "nombre": {
+            "type": "string"
+          },
+          "rol": {
             "type": "string"
           }
         }
@@ -3591,7 +3836,8 @@
           "actualizadoEn",
           "baja",
           "obsolescenciaEl",
-          "dependencias"
+          "dependencias",
+          "miembros"
         ],
         "type": "object",
         "properties": {
@@ -3652,6 +3898,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ProyectoRef"
+            }
+          },
+          "miembros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MiembroResumen"
             }
           }
         }

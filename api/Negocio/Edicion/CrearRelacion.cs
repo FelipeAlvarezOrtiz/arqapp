@@ -10,11 +10,11 @@ public sealed class CrearRelacion
     public sealed record CrearRelacionCommand(Guid OrigenId, Guid DestinoId, string? Tipo, int? Orden, JsonObject? Props);
     public sealed record CrearRelacionResponse(Guid Id);
 
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<CrearRelacionResponse>> Handle(Guid deployId, CrearRelacionCommand c, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, deployId, ct);
+            var g = await acceso.DisenoEditableAsync(deployId, ct);
             if (!g.IsSuccess) return g.Como<CrearRelacionResponse>();
 
             var ids = new[] { c.OrigenId, c.DestinoId };

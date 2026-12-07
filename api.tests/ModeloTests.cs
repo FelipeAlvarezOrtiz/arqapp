@@ -13,8 +13,8 @@ public sealed class ModeloTests(PostgresFixture pg) : IDisposable
 
     public void Dispose() => _f.Dispose();
 
-    /// Contexto firmado por un Editor (toda mutación del modelo debe tener autor).
-    private async Task<AppDbContext> Db() => _f.NuevoDb(_u == default ? _u = await _f.CrearUsuario(ArqApp.Auth.Roles.Editor) : _u);
+    /// Contexto firmado por un Dev (toda mutación del modelo debe tener autor).
+    private async Task<AppDbContext> Db() => _f.NuevoDb(_u == default ? _u = await _f.CrearUsuario(ArqApp.Auth.Roles.Dev) : _u);
 
     /// Proyecto + pieza + deploy mínimos para colgar componentes.
     private async Task<(Deploy deploy, Pieza pieza)> Base(AppDbContext db)

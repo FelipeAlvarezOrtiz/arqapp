@@ -9,12 +9,12 @@ public sealed class GuardarVista
 {
     public sealed record GuardarVistaCommand(Guid? ComponenteId, JsonObject Layout);
 
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<Unit>> Handle(Guid deployId, GuardarVistaCommand c, CancellationToken ct)
         {
             // La vista es presentación (posiciones), no contenido: se puede ordenar en cualquier estado, también Desplegado.
-            if (!await db.Deploys.AnyAsync(x => x.Id == deployId, ct)) return Result<Unit>.NotFound("El diseño no existe.");
+            if (await acceso.NoEditaDisenoAsync<Unit>(deployId, ct) is { } no) return no;
             if (c.ComponenteId is { } cid && !await db.Componentes.AnyAsync(x => x.Id == cid && x.DeployId == deployId, ct))
                 return Result<Unit>.Failure("El componente debe ser del mismo diseño.");
 

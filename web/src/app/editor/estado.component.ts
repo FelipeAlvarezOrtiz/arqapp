@@ -1,17 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { BloqueoAprobacion, EstadoDeploy } from '../api/models';
-import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
 import { DisenoStore } from './diseno.store';
 
-interface Transicion { a: EstadoDeploy; texto: string; pri?: boolean }
+interface Transicion { a: EstadoDeploy; texto: string; pri?: boolean; dirigir?: boolean }
 
 /// Transiciones que ofrece la API (CambiarEstado). La API decide; esto solo evita ofrecer lo imposible.
+/// `dirigir`: solo el JP del proyecto (o Administrador y Arquitecto).
 const TRANSICIONES: Record<EstadoDeploy, Transicion[]> = {
   Borrador: [{ a: 'EnRevision', texto: 'Enviar a revisión', pri: true }],
-  EnRevision: [{ a: 'Aprobado', texto: 'Aprobar', pri: true }, { a: 'Borrador', texto: 'Volver a borrador' }],
-  Aprobado: [{ a: 'EnImplementacion', texto: 'Pasar a implementación', pri: true }, { a: 'Borrador', texto: 'Reabrir' }],
-  EnImplementacion: [{ a: 'Desplegado', texto: 'Desplegar', pri: true }, { a: 'Borrador', texto: 'Reabrir' }],
+  EnRevision: [{ a: 'Aprobado', texto: 'Aprobar', pri: true, dirigir: true }, { a: 'Borrador', texto: 'Volver a borrador' }],
+  Aprobado: [{ a: 'EnImplementacion', texto: 'Pasar a implementación', pri: true, dirigir: true }, { a: 'Borrador', texto: 'Reabrir', dirigir: true }],
+  EnImplementacion: [{ a: 'Desplegado', texto: 'Desplegar', pri: true, dirigir: true }, { a: 'Borrador', texto: 'Reabrir', dirigir: true }],
   Desplegado: [],
 };
 
@@ -66,12 +66,12 @@ export class EstadoComponent {
   readonly bloqueo = signal<BloqueoAprobacion | null>(null);
   readonly confirmar = signal<Transicion | null>(null);
   readonly ocupado = signal(false);
-  readonly visible = computed(() => puedeEditar(this.store.rol()));
+  readonly visible = computed(() => this.store.permisos().editar);
   /// As-is de un proyecto sin nada desplegado: se puede confirmar directo (la API valida lo mismo que al aprobar).
   readonly asIs = computed(() => !!this.store.diseno()?.asIsPorConfirmar);
   readonly transiciones = computed(() => this.asIs()
     ? [{ a: 'Desplegado', texto: 'Confirmar as-is', pri: true } as Transicion, { ...TRANSICIONES.Borrador[0], pri: false }]
-    : TRANSICIONES[this.store.diseno()?.deploy.estado ?? 'Desplegado']);
+    : TRANSICIONES[this.store.diseno()?.deploy.estado ?? 'Desplegado'].filter(t => !t.dirigir || this.store.permisos().dirigir));
   /// La última transición pedida: si la bloquea el código faltante, "Guardar y …" la reintenta.
   readonly ultima = signal<Transicion>({ a: 'Aprobado', texto: 'Aprobar' });
   readonly desactualizado = computed(() => !!this.store.diseno()?.desactualizado);

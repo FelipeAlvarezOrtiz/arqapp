@@ -25,7 +25,7 @@ public sealed class PaqueteTests(PostgresFixture pg) : IAsyncLifetime
     /// Ruta dentro del zip → contenido.
     private async Task<(HttpResponseMessage R, Dictionary<string, string> Zip)> Descargar(Guid deploy, ApiFactory? f = null)
     {
-        var c = await (f ?? _e.F).ClienteComo(Roles.Lector);
+        var c = await (f ?? _e.F).ClienteComo(Roles.QA);
         var r = await c.GetAsync($"/api/deploys/{deploy}/paquete");
         if (r.StatusCode != HttpStatusCode.OK) return (r, []);
         using var zip = new ZipArchive(await r.Content.ReadAsStreamAsync());

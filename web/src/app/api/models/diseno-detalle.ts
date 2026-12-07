@@ -3,6 +3,7 @@
 
 import { ComponenteDto } from '../models/componente-dto';
 import { DeployDto } from '../models/deploy-dto';
+import { PermisosDiseno } from '../models/permisos-diseno';
 import { RelacionDto } from '../models/relacion-dto';
 import { VistaDto } from '../models/vista-dto';
 export interface DisenoDetalle {
@@ -13,6 +14,7 @@ export interface DisenoDetalle {
   pendientes: {
 [key: string]: Array<string>;
 };
+  permisos: PermisosDiseno;
   relaciones: Array<RelacionDto>;
   vistas: Array<VistaDto>;
 }

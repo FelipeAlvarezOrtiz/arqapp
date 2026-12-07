@@ -73,9 +73,9 @@ public sealed class CatalogoTests(PostgresFixture pg) : IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, (await _f.ClienteSinCsrf().GetAsync("/api/catalogo")).StatusCode);
 
     [Fact]
-    public async Task GetCatalogo_ComoLector_200()
+    public async Task GetCatalogo_ComoQA_200()
     {
-        var c = await _f.ClienteComo(Roles.Lector);
+        var c = await _f.ClienteComo(Roles.QA);
         var json = JsonNode.Parse(await c.GetStringAsync("/api/catalogo"))!;
         Assert.Equal("API", (string?)json["tipos"]!["api"]!["etiqueta"]);
     }

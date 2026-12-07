@@ -11,11 +11,11 @@ public sealed class CrearComponente
     public sealed record CrearComponenteCommand(string Tipo, string Nombre, Guid? ParentId, string? Descripcion, JsonObject? Props);
     public sealed record CrearComponenteResponse(Guid Id, Guid PiezaId);
 
-    public sealed class Handler(AppDbContext db, CatalogoTipos catalogo, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, CatalogoTipos catalogo, TimeProvider reloj)
     {
         public async Task<Result<CrearComponenteResponse>> Handle(Guid deployId, CrearComponenteCommand c, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, deployId, ct);
+            var g = await acceso.DisenoEditableAsync(deployId, ct);
             if (!g.IsSuccess) return g.Como<CrearComponenteResponse>();
             if (!catalogo.Existe(c.Tipo)) return Result<CrearComponenteResponse>.Failure($"El tipo {c.Tipo} no existe en el catálogo.");
             if (string.IsNullOrWhiteSpace(c.Nombre)) return Result<CrearComponenteResponse>.Failure("El componente necesita un nombre.");

@@ -10,13 +10,13 @@ public sealed class EditarComponente
     public sealed record EditarComponenteCommand(uint Version, string? Nombre, string? Descripcion, JsonObject? Props, Guid? AsignadoA, EstadoCambio? EstadoCambio, bool? QuitarAsignado = null);
     // Descripcion: "" la limpia (null = sin cambio). AsignadoA: QuitarAsignado=true lo limpia.
 
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<Unit>> Handle(Guid id, EditarComponenteCommand c, CancellationToken ct)
         {
             var e = await db.Componentes.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (e is null) return Result<Unit>.NotFound("El componente no existe.");
-            var g = await Guardas.DisenoEditableAsync(db, e.DeployId, ct);
+            var g = await acceso.DisenoEditableAsync(e.DeployId, ct);
             if (!g.IsSuccess) return g.Como<Unit>();
 
             if (c.Nombre is not null && string.IsNullOrWhiteSpace(c.Nombre)) return Result<Unit>.Failure("El componente necesita un nombre.");

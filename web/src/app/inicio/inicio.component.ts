@@ -79,7 +79,7 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
             <li>Para cada sprint, crea un nuevo diseño: copia el mapa vigente y solo marcas lo que cambia.</li>
             <li>Complétalo hasta cero pendientes, apruébalo y entrégalo a la IA para implementarlo.</li>
           </ol>
-          @if (!editor()) { <p class="note">Tu rol solo puede revisar: pide a un Editor que cree el primer proyecto.</p> }
+          @if (!editor()) { <p class="note">Tu rol solo puede revisar: pide a un JP o Dev que cree el primer proyecto.</p> }
         </section>
       }
       @if (lista.length) {
@@ -136,7 +136,7 @@ import { ProyectoPanelComponent } from './proyecto-panel.component';
         } @empty { @if (lista.length) { <p class="empty">Ningún proyecto coincide con «{{ texto() }}».</p> } }
       </div>
       @if (elegido(); as p) {
-        <app-proyecto-panel id="detalle-proyecto" animate.enter="entra" animate.leave="sale" [proyecto]="p" [editor]="editor()" [gobernar]="gobernar()" [admin]="admin()"
+        <app-proyecto-panel id="detalle-proyecto" animate.enter="entra" animate.leave="sale" [proyecto]="p" [gobernar]="gobernar()" [admin]="admin()"
           (cerrar)="cerrarPanel()" (cambiado)="cargar()" (verDisenos)="verDisenos.set(p)"
           (nuevoDiseno)="paraDiseno.set(p); dialogo.set('diseno')" />
       }
@@ -206,7 +206,7 @@ export class InicioComponent {
 
   /// Clic fuera del panel lo cierra. Las tarjetas (cambian de proyecto) y los diálogos abiertos desde el panel no cuentan como fuera.
   clicFuera(e: MouseEvent) {
-    if (this.seleccion() && !(e.target as Element).closest('app-proyecto-panel, .proy, .ov')) this.seleccion.set(null);
+    if (this.seleccion() && !(e.target as Element).closest('app-proyecto-panel, .proy, dialog')) this.seleccion.set(null);
   }
 
   valor(e: Event) { return (e.target as HTMLInputElement).value; }

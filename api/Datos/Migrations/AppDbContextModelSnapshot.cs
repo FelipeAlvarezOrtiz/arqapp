@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206140630_Wiki";
+    public override string LastMigrationId => "20261207134805_MiembrosProyecto";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -183,6 +183,57 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_deploy_proyecto_id");
 
                 b.ToTable("deploy");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.MiembroProyecto", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreadoEn")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("creado_en");
+
+                b.Property<Guid>("CreadoPor")
+                    .HasColumnType("uuid")
+                    .HasColumnName("creado_por");
+
+                b.Property<Guid>("ProyectoId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("proyecto_id");
+
+                b.Property<DateTimeOffset?>("QuitadoEn")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("quitado_en");
+
+                b.Property<Guid?>("QuitadoPor")
+                    .HasColumnType("uuid")
+                    .HasColumnName("quitado_por");
+
+                b.Property<Guid>("UsuarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("usuario_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_miembro_proyecto");
+
+                b.HasIndex("CreadoPor")
+                    .HasDatabaseName("ix_miembro_proyecto_creado_por");
+
+                b.HasIndex("QuitadoPor")
+                    .HasDatabaseName("ix_miembro_proyecto_quitado_por");
+
+                b.HasIndex("UsuarioId")
+                    .HasDatabaseName("ix_miembro_proyecto_usuario_id");
+
+                b.HasIndex("ProyectoId", "UsuarioId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_miembro_proyecto_proyecto_id_usuario_id")
+                    .HasFilter("quitado_en IS NULL");
+
+                b.ToTable("miembro_proyecto");
             });
 
         modelBuilder.Entity("ArqApp.Datos.Operacion", b =>
@@ -855,6 +906,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_deploy_proyecto_proyecto_id");
+            });
+
+        modelBuilder.Entity("ArqApp.Datos.MiembroProyecto", b =>
+            {
+                b.HasOne("ArqApp.Datos.Usuario", null)
+                    .WithMany()
+                    .HasForeignKey("CreadoPor")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_miembro_proyecto_asp_net_users_creado_por");
+
+                b.HasOne("ArqApp.Datos.Proyecto", null)
+                    .WithMany()
+                    .HasForeignKey("ProyectoId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_miembro_proyecto_proyecto_proyecto_id");
+
+                b.HasOne("ArqApp.Datos.Usuario", null)
+                    .WithMany()
+                    .HasForeignKey("QuitadoPor")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_miembro_proyecto_asp_net_users_quitado_por");
+
+                b.HasOne("ArqApp.Datos.Usuario", null)
+                    .WithMany()
+                    .HasForeignKey("UsuarioId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_miembro_proyecto_asp_net_users_usuario_id");
             });
 
         modelBuilder.Entity("ArqApp.Datos.Operacion", b =>

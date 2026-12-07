@@ -1,6 +1,6 @@
 # 0014. Roles corporativos y miembros por proyecto
 
-Fecha: 2026-12-05 · Estado: aceptada (parte 1 hecha; parte 2 pendiente)
+Fecha: 2026-12-05 · Estado: aceptada (partes 1 y 2 hechas)
 
 ## Contexto
 
@@ -26,4 +26,6 @@ Roles:
 ## Consecuencias
 
 - **Parte 1 (hecha):** rol Arquitecto (política `Gobernar`), baja con autor y fecha, borrado físico solo de proyectos dados de baja y sin piezas usadas por otros, obsolescencia y avisos.
-- **Parte 2 (pendiente):** miembros por proyecto; JP, Dev y QA reemplazan a Editor, Revisor y Lector. Cada endpoint que modifica datos deja de depender solo del rol y consulta la pertenencia (incluido el MCP, que actúa con los permisos del dueño del token). Hay que migrar las cuentas y la semilla de la demo.
+- **Parte 2 (hecha el 2026-12-07):** miembros por proyecto; JP, Dev y QA reemplazan a Editor, Revisor y Lector. Cada endpoint que modifica datos deja de depender solo del rol y consulta la pertenencia (incluido el MCP, que actúa con los permisos del dueño del token). Hay que migrar las cuentas y la semilla de la demo.
+  - Decisiones al implementarla: JP y Dev pueden crear proyectos y quedan como miembros (un Dev carga el as-is de su sistema por MCP sin esperar a nadie); el Dev también confirma el as-is (Borrador → Desplegado sin nada desplegado antes); las cuentas Editor pasaron a Dev miembro de todos los proyectos existentes y Revisor y Lector a QA, para que nadie perdiera lo que podía hacer.
+  - La pertenencia la revisa un servicio (`Acceso`) dentro de cada caso de uso, no un filtro de endpoint, para que el MCP quede cubierto por el mismo código.

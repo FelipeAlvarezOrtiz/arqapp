@@ -31,6 +31,12 @@ export type { ApiProyectosIdBajaPut$Params as ApiProyectosIdBajaPut$Params } fro
 export { apiProyectosIdBajaPut as apiProyectosIdBajaPut } from './fn/api/api-proyectos-id-baja-put';
 export type { ApiProyectosIdObsolescenciaPut$Params as ApiProyectosIdObsolescenciaPut$Params } from './fn/api/api-proyectos-id-obsolescencia-put';
 export { apiProyectosIdObsolescenciaPut as apiProyectosIdObsolescenciaPut } from './fn/api/api-proyectos-id-obsolescencia-put';
+export type { ApiProyectosIdMiembrosGet$Params as ApiProyectosIdMiembrosGet$Params } from './fn/api/api-proyectos-id-miembros-get';
+export { apiProyectosIdMiembrosGet as apiProyectosIdMiembrosGet } from './fn/api/api-proyectos-id-miembros-get';
+export type { ApiProyectosIdMiembrosUsuarioIdPut$Params as ApiProyectosIdMiembrosUsuarioIdPut$Params } from './fn/api/api-proyectos-id-miembros-usuario-id-put';
+export { apiProyectosIdMiembrosUsuarioIdPut as apiProyectosIdMiembrosUsuarioIdPut } from './fn/api/api-proyectos-id-miembros-usuario-id-put';
+export type { ApiProyectosIdMiembrosUsuarioIdDelete$Params as ApiProyectosIdMiembrosUsuarioIdDelete$Params } from './fn/api/api-proyectos-id-miembros-usuario-id-delete';
+export { apiProyectosIdMiembrosUsuarioIdDelete as apiProyectosIdMiembrosUsuarioIdDelete } from './fn/api/api-proyectos-id-miembros-usuario-id-delete';
 export type { ApiProyectosIdDelete$Params as ApiProyectosIdDelete$Params } from './fn/api/api-proyectos-id-delete';
 export { apiProyectosIdDelete as apiProyectosIdDelete } from './fn/api/api-proyectos-id-delete';
 export type { ApiProyectosIdDisenosPost$Params as ApiProyectosIdDisenosPost$Params } from './fn/api/api-proyectos-id-disenos-post';

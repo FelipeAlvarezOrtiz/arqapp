@@ -24,7 +24,6 @@ import {
 } from '../api/models';
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
-import { puedeEditar } from '../core/permisos';
 import { SesionService, mensajeError, problema } from '../core/sesion.service';
 import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
@@ -85,14 +84,18 @@ export class DisenoStore {
   readonly etiquetasGuardadas = computed<Etiquetas>(() => this.layouts()[clave(this.nivel())]?.etiquetas ?? {});
 
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
-  readonly editable = computed(() => puedeEditar(this.rol()) && estaAbierto(this.diseno()?.deploy.estado));
+  /// Lo calcula la API según el rol y la pertenencia al proyecto (ADR 0014).
+  readonly permisos = computed(() => this.diseno()?.permisos ?? { editar: false, dirigir: false });
+  readonly editable = computed(() => this.permisos().editar && estaAbierto(this.diseno()?.deploy.estado));
   /// Mover cajas y flechas solo cambia la vista: se permite aunque el diseño esté cerrado o desplegado.
-  readonly ordenable = computed(() => puedeEditar(this.rol()) && !!this.diseno());
+  readonly ordenable = computed(() => this.permisos().editar);
   /// Por qué no se puede editar (barra de solo lectura), o '' si se puede.
   readonly motivoSoloLectura = computed(() => {
     const d = this.diseno();
     if (!d) return '';
-    if (!puedeEditar(this.rol())) return `Tu rol es ${this.rol()}: puedes navegar y revisar todos los niveles, pero no editar.`;
+    if (!this.permisos().editar) return this.rol() === 'QA'
+      ? 'Tu rol es QA: puedes navegar y revisar todos los niveles, pero no editar.'
+      : 'No eres miembro de este proyecto: puedes navegar y revisar todos los niveles, pero no editar. Pide a su JP que te sume.';
     const e = d.deploy.estado;
     if (e === 'Desplegado') return 'Este diseño ya está desplegado y se muestra en solo lectura: puedes mover las cajas para ordenarlo, pero no cambiar su contenido. Para proponer cambios, crea un diseño nuevo desde el inicio.';
     if (!estaAbierto(e)) return `Diseño ${etiquetaEstado(e).toLowerCase()}: reábrelo para editar.`;

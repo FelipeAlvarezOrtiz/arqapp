@@ -4,6 +4,7 @@
 import { Baja } from '../models/baja';
 import { DeployVigente } from '../models/deploy-vigente';
 import { DisenoResumen } from '../models/diseno-resumen';
+import { MiembroResumen } from '../models/miembro-resumen';
 import { OrigenProyecto } from '../models/origen-proyecto';
 import { ProyectoRef } from '../models/proyecto-ref';
 export interface ProyectoResumen {
@@ -13,6 +14,7 @@ export interface ProyectoResumen {
   dependencias: Array<ProyectoRef>;
   desplegados: Array<DisenoResumen>;
   id: string;
+  miembros: Array<MiembroResumen>;
   nombre: string;
   obsolescenciaEl: (string | null);
   origen: OrigenProyecto;

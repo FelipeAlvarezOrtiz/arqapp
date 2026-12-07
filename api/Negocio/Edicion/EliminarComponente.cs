@@ -6,13 +6,13 @@ namespace ArqApp.Negocio.Edicion;
 
 public sealed class EliminarComponente
 {
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<Unit>> Handle(Guid id, CancellationToken ct)
         {
             var e = await db.Componentes.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (e is null) return Result<Unit>.NotFound("El componente no existe.");
-            var g = await Guardas.DisenoEditableAsync(db, e.DeployId, ct);
+            var g = await acceso.DisenoEditableAsync(e.DeployId, ct);
             if (!g.IsSuccess) return g.Como<Unit>();
 
             await DarDeBajaAsync(db, e, ct);

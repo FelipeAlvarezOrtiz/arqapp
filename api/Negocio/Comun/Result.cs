@@ -13,6 +13,7 @@ public sealed record Result<T>(T? Value, int Status, string? Error = null, objec
     public static Result<T> Success(T value) => new(value, 200);
     public static Result<T> Failure(string error, object? detalle = null) => new(default, 400, error, detalle);
     public static Result<T> NotFound(string error) => new(default, 404, error);
+    public static Result<T> Forbidden(string error) => new(default, 403, error);
     public static Result<T> Conflict(string error, object? detalle = null) => new(default, 409, error, detalle);
     public static Result<T> Invalid(string error, object? detalle = null) => new(default, 422, error, detalle);
 

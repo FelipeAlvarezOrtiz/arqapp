@@ -47,7 +47,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Token_SeGuardaSoloElHash()
     {
-        var (_, t) = await Token(Roles.Editor);
+        var (_, t) = await Token(Roles.Dev);
 
         Assert.StartsWith("arq_", t.Token);
         Assert.Equal(_f.Reloj.GetUtcNow().AddDays(90), t.ExpiraEn);
@@ -63,7 +63,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [InlineData("x", 366)]
     public async Task Token_Invalido_400(string nombre, int? dias)
     {
-        var web = await _f.ClienteComo(Roles.Editor);
+        var web = await _f.ClienteComo(Roles.Arquitecto);
         var r = await web.PostAsJsonAsync("/api/tokens-mcp", new NuevoToken(nombre, dias));
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
@@ -71,8 +71,8 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Tokens_CadaUnoVeYRevocaSoloLosSuyos()
     {
-        var (ana, tAna) = await Token(Roles.Editor);
-        var (beto, _) = await Token(Roles.Editor);
+        var (ana, tAna) = await Token(Roles.Dev);
+        var (beto, _) = await Token(Roles.Dev);
 
         Assert.Single((await ana.GetFromJsonAsync<List<TokenResumen>>("/api/tokens-mcp"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await beto.DeleteAsync($"/api/tokens-mcp/{tAna.Id}")).StatusCode);
@@ -82,7 +82,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Mcp_SinToken_ConTokenFalso_O_ConCookie_401()
     {
-        var (web, _) = await Token(Roles.Editor);
+        var (web, _) = await Token(Roles.Dev);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostMcp(_f.ClienteSinCsrf())).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await PostMcp(Bearer("arq_falso"))).StatusCode);
@@ -92,8 +92,8 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Mcp_TokenRevocado_O_Vencido_401()
     {
-        var (web, revocado) = await Token(Roles.Editor);
-        var (_, vence) = await Token(Roles.Editor, dias: 1);
+        var (web, revocado) = await Token(Roles.Dev);
+        var (_, vence) = await Token(Roles.Dev, dias: 1);
         await web.DeleteAsync($"/api/tokens-mcp/{revocado.Id}");
         _f.Reloj.Advance(TimeSpan.FromDays(2));
 
@@ -104,7 +104,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Mcp_ExponeLasHerramientasYElPrompt()
     {
-        var (_, t) = await Token(Roles.Revisor);
+        var (_, t) = await Token(Roles.QA);
         await using var mcp = await Mcp(t.Token);
 
         var nombres = (await mcp.ListToolsAsync()).Select(x => x.Name).Order();
@@ -113,9 +113,9 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
-    public async Task Mcp_Revisor_NoPuedeEscribir()
+    public async Task Mcp_QA_NoPuedeEscribir()
     {
-        var (_, t) = await Token(Roles.Revisor);
+        var (_, t) = await Token(Roles.QA);
         await using var mcp = await Mcp(t.Token);
 
         var r = await mcp.CallToolAsync("crear_proyecto", new Dictionary<string, object?> { ["nombre"] = "Andina", ["origen"] = "AsIs" });
@@ -127,9 +127,9 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
-    public async Task Mcp_Editor_CreaYCarga_FirmadoComoMcp()
+    public async Task Mcp_Dev_CreaYCarga_FirmadoComoMcp()
     {
-        var (_, t) = await Token(Roles.Editor);
+        var (_, t) = await Token(Roles.Dev);
         await using var mcp = await Mcp(t.Token);
 
         var creado = await mcp.CallToolAsync("crear_proyecto", new Dictionary<string, object?> { ["nombre"] = "Andina", ["origen"] = "asis" });
@@ -157,7 +157,7 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Mcp_ErrorDeNegocio_LlegaComoErrorDeHerramienta()
     {
-        var (_, t) = await Token(Roles.Editor);
+        var (_, t) = await Token(Roles.Dev);
         await using var mcp = await Mcp(t.Token);
 
         var origen = await mcp.CallToolAsync("crear_proyecto", new Dictionary<string, object?> { ["nombre"] = "Andina", ["origen"] = "Otro" });

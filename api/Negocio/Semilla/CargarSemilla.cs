@@ -22,7 +22,7 @@ public sealed class CargarSemilla
     public sealed class Handler(
         AppDbContext db, UserManager<Usuario> usuarios, ContextoOperacion firma,
         CrearProyecto.Handler proyectos, CrearDiseno.Handler disenos, ActualizarDatosDiseno.Handler datos, CambiarEstado.Handler estados,
-        CrearComponente.Handler componentes, EditarComponente.Handler editor, CrearRelacion.Handler relaciones, AgregarDesdeCatalogo.Handler catalogo)
+        CrearComponente.Handler componentes, EditarComponente.Handler editor, CrearRelacion.Handler relaciones, AgregarDesdeCatalogo.Handler catalogo, Miembros.Handler miembros)
     {
         public async Task<Result<Unit>> Handle(CancellationToken ct)
         {
@@ -43,6 +43,9 @@ public sealed class CargarSemilla
             if (!r.Succeeded) throw new FalloSemilla(Result<Unit>.Failure(string.Join("; ", r.Errors.Select(e => e.Description))));
             return u.Id;
         }
+
+        /// Firmado por quien esté firmando (el Administrador o el JP).
+        private async Task Miembro(Guid proyecto, Guid usuario, CancellationToken ct) => Ok(await miembros.Agregar(proyecto, usuario, ct));
 
         private void Firmar(Guid usuario) { firma.UsuarioId = usuario; firma.NuevoGrupo(); }
 
@@ -72,13 +75,14 @@ public sealed class CargarSemilla
         private async Task Cargar(CancellationToken ct)
         {
             var admin = await Usuario("admin@andina.demo", "Admin", Roles.Administrador);
-            var ana = await Usuario("ana@andina.demo", "Ana", Roles.Editor);
-            var beto = await Usuario("beto@andina.demo", "Beto", Roles.Editor);
-            await Usuario("rita@andina.demo", "Rita", Roles.Revisor);
+            var ana = await Usuario("ana@andina.demo", "Ana", Roles.JP);
+            var beto = await Usuario("beto@andina.demo", "Beto", Roles.Dev);
+            await Usuario("rita@andina.demo", "Rita", Roles.QA);
 
             // Emisión: DEPLOY-0101 (as-is) desplegado.
             Firmar(admin);
             var emision = Ok(await proyectos.Handle(new("Emisión", "Emisión de pólizas de Aseguradora Andina", OrigenProyecto.AsIs), ct));
+            await Miembro(emision.ProyectoId, ana, ct);
             Firmar(ana);
             var d1 = emision.DisenoId;
             await Datos(d1, "DEPLOY-0101", "As-is de Emisión", "Levantar lo que hoy está en producción", ct);
@@ -103,6 +107,10 @@ public sealed class CargarSemilla
             // Siniestros: DEPLOY-0102 desplegado, con una pieza de Emisión traída del catálogo.
             Firmar(admin);
             var sin = Ok(await proyectos.Handle(new("Siniestros", "Gestión de siniestros de Aseguradora Andina", OrigenProyecto.AsIs), ct));
+            // Ana es JP de los dos; Beto, Dev de Siniestros (lo suma Ana).
+            await Miembro(sin.ProyectoId, ana, ct);
+            Firmar(ana);
+            Ok(await miembros.Agregar(sin.ProyectoId, beto, ct));
             Firmar(beto);
             var d2 = sin.DisenoId;
             await Datos(d2, "DEPLOY-0102", "As-is de Siniestros", "Levantar lo que hoy está en producción", ct);
@@ -111,6 +119,7 @@ public sealed class CargarSemilla
             var piezaGet = (await db.Componentes.AsNoTracking().SingleAsync(c => c.Id == get, ct)).PiezaId;
             var ext = Ok(await catalogo.Handle(d2, new(piezaGet), ct)).ComponenteId;
             await Rel(d2, spost, ext, null, ct);
+            Firmar(ana); // desplegar es del JP
             await Desplegar(d2, ct);
 
             // Diseños abiertos en paralelo que tocan la misma pieza (brillo amarillo en ambos).

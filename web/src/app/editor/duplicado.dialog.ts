@@ -1,20 +1,20 @@
 import { Component, input, output } from '@angular/core';
+import { ModalDirective } from '../core/modal.directive';
 import { PiezaCatalogo } from '../api/models';
 import { avisoProyecto } from '../core/estados';
 
 /// Antes de crear, si el catálogo ya tiene una pieza igual: usar la existente o crear igual.
 @Component({
   selector: 'app-duplicado',
-  host: { '(document:keydown.escape)': 'cerrar.emit()' },
+  imports: [ModalDirective],
   styles: `
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
     .ruta { font-size: 12px; color: var(--muted); }
   `,
   template: `
-    <div class="ov" (click)="$event.target === $event.currentTarget && cerrar.emit()">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dup-t">
-        <div class="mh"><h2 id="dup-t">Ya existe en el catálogo</h2><p>Usar la pieza existente evita duplicarla y deja visible a quién le pegan los cambios.</p></div>
+    <dialog appModal #dlg class="modal" closedby="any" aria-labelledby="dup-t" (close)="cerrar.emit()">
+        <div class="mh"><h1 id="dup-t">Ya existe en el catálogo</h1><p>Usar la pieza existente evita duplicarla y deja visible a quién le pegan los cambios.</p></div>
         <div class="mb">
           <ul>
             @for (p of candidatas(); track p.piezaId) {
@@ -29,11 +29,10 @@ import { avisoProyecto } from '../core/estados';
           </ul>
         </div>
         <div class="mf">
-          <button type="button" class="btn" (click)="cerrar.emit()">Cancelar</button>
+          <button type="button" class="btn" (click)="dlg.close()">Cancelar</button>
           <button type="button" class="btn" (click)="crearIgual.emit()">Crear igual</button>
         </div>
-      </div>
-    </div>
+    </dialog>
   `,
 })
 export class DuplicadoDialog {

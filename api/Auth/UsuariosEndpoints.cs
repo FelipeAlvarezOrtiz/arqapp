@@ -9,7 +9,7 @@ public record NuevoUsuario(string Email, string Nombre, string Password, string 
 
 public record UsuarioResumen(Guid Id, string Email, string Nombre, string Rol, bool Bloqueado);
 public record UsuarioCreado(Guid Id);
-public record Persona(Guid Id, string Nombre);
+public record Persona(Guid Id, string Nombre, string Rol);
 /// Password: el Administrador fija una nueva (reseteo); pasa por los mismos validadores que al crear la cuenta.
 public record CambioUsuario(string? Rol, bool? Bloqueado, string? Nombre = null, string? Password = null);
 
@@ -44,12 +44,16 @@ public static class UsuariosEndpoints
         }).RequireAuthorization(Politicas.Administrar)
           .Produces<List<UsuarioResumen>>();
 
-        // Lista liviana para "Asignado a": cualquier sesión, solo id y nombre (sin correo ni rol).
+        // Lista liviana para "Asignado a" y para sumar miembros: cualquier sesión, id, nombre y rol (sin correo).
         app.MapGet("/api/usuarios/personas", async (AppDbContext db, TimeProvider reloj) =>
         {
             var ahora = reloj.GetUtcNow();
-            var filas = await db.Users.AsNoTracking().OrderBy(u => u.Nombre).Select(u => new { u.Id, u.Nombre, u.LockoutEnd }).ToListAsync();
-            return filas.Where(f => !(f.LockoutEnd > ahora)).Select(f => new Persona(f.Id, f.Nombre)).ToList();
+            var filas = await (from u in db.Users.AsNoTracking()
+                               join ur in db.UserRoles on u.Id equals ur.UserId
+                               join r in db.Roles on ur.RoleId equals r.Id
+                               orderby u.Nombre
+                               select new { u.Id, u.Nombre, Rol = r.Name, u.LockoutEnd }).ToListAsync();
+            return filas.Where(f => !(f.LockoutEnd > ahora)).Select(f => new Persona(f.Id, f.Nombre, f.Rol!)).ToList();
         }).RequireAuthorization()
           .Produces<List<Persona>>();
 

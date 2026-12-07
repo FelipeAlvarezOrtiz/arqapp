@@ -18,11 +18,11 @@ public sealed class CargarLote
     private const int Maximo = 2000;
     internal static readonly string[] Prohibidas = ["password", "pwd", "secret", "token", "connectionstring"];
 
-    public sealed class Handler(AppDbContext db, CatalogoTipos cat, Vigencia vigencia, AgregarDesdeCatalogo.Handler agregar, BuscarDuplicados.Handler duplicados, TimeProvider reloj)
+    public sealed class Handler(AppDbContext db, Acceso acceso, CatalogoTipos cat, Vigencia vigencia, AgregarDesdeCatalogo.Handler agregar, BuscarDuplicados.Handler duplicados, TimeProvider reloj)
     {
         public async Task<Result<ResultadoCarga>> Handle(LoteCarga lote, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, lote.DeployId, ct);
+            var g = await acceso.DisenoEditableAsync(lote.DeployId, ct);
             if (!g.IsSuccess) return g.Como<ResultadoCarga>();
             var deploy = g.Value!;
 

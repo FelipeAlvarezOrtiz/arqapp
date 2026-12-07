@@ -42,7 +42,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     public async Task CrearComponente_CreaPiezaYComponenteNuevo()
     {
         var d = await Abierto();
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/componentes", new { tipo = "api", nombre = " polizas-api " });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         var resp = (await r.Content.ReadFromJsonAsync<CrearComponente.CrearComponenteResponse>(Json))!;
@@ -60,7 +60,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Abierto();
         var api = await _e.Componente(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/componentes", new { tipo = "tabla", nombre = "POLIZA", parentId = api.Id });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
@@ -69,7 +69,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     public async Task CrearComponente_TipoDesconocido_400()
     {
         var d = await Abierto();
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/componentes", new { tipo = "marciano", nombre = "X" });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
@@ -79,7 +79,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Abierto();
         var api = await Heredado(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PatchAsJsonAsync($"/api/componentes/{api.Id}", new { version = (await Leer<Componente>(api.Id)).Version, descripcion = "nueva" }, Json);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         var e = await Leer<Componente>(api.Id);
@@ -92,7 +92,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Abierto();
         var api = await _e.Componente(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var v = (await Leer<Componente>(api.Id)).Version;
         Assert.Equal(HttpStatusCode.NoContent, (await c.PatchAsJsonAsync($"/api/componentes/{api.Id}", new { version = v, nombre = "a" }, Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await c.PatchAsJsonAsync($"/api/componentes/{api.Id}", new { version = v, nombre = "b" }, Json)).StatusCode);
@@ -106,7 +106,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await _e.Deploy(await _e.Proyecto("AURORA"), estado, estado == EstadoDeploy.Desplegado ? new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero) : null);
         var api = await _e.Componente(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PatchAsJsonAsync($"/api/componentes/{api.Id}", new { version = (await Leer<Componente>(api.Id)).Version, nombre = "x" }, Json);
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
         Assert.Equal("polizas-api", (await Leer<Componente>(api.Id)).Nombre);
@@ -121,7 +121,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var tabla = await _e.Componente(d, "tabla", "POLIZA", parent: bd.Id);
         var api = await _e.Componente(d, "api", "polizas-api");
         var rel = await _e.Relacion(d, api.Id, tabla.Id, "datos");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
         using var db = _e.F.NuevoDb();
         Assert.Equal([api.Id], await db.Componentes.Where(x => x.DeployId == d).Select(x => x.Id).ToListAsync());
@@ -135,7 +135,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var bd = await Heredado(d, "db", "aurora-db");
         var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
         var t2 = await _e.Componente(d, "tabla", "NUEVA", parent: bd.Id);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
         Assert.Equal(EstadoCambio.Baja, (await Leer<Componente>(bd.Id)).EstadoCambio);
         Assert.Equal(EstadoCambio.Baja, (await Leer<Componente>(t1.Id)).EstadoCambio);
@@ -152,7 +152,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
         var heredada = await _e.Relacion(d, api.Id, t1.Id, "datos", estado: EstadoCambio.Existente);
         var nueva = await _e.Relacion(d, api.Id, t1.Id, "usa");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
         Assert.Equal(EstadoCambio.Baja, (await Leer<Relacion>(heredada.Id)).EstadoCambio);
         using var db = _e.F.NuevoDb();
@@ -166,7 +166,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var bd = await Heredado(d, "db", "aurora-db");
         var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
         var t2 = await _e.Componente(d, "tabla", "NUEVA", parent: bd.Id);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PatchAsJsonAsync($"/api/componentes/{bd.Id}", new { version = (await Leer<Componente>(bd.Id)).Version, estadoCambio = "Baja" }, Json);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
         Assert.Equal(EstadoCambio.Baja, (await Leer<Componente>(t1.Id)).EstadoCambio);
@@ -180,7 +180,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var d = await Abierto();
         var bd = await Heredado(d, "db", "aurora-db");
         var t1 = await Heredado(d, "tabla", "POLIZA", bd.Id);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await c.DeleteAsync($"/api/componentes/{bd.Id}")).StatusCode);
         var r = await c.PatchAsJsonAsync($"/api/componentes/{t1.Id}", new { version = (await Leer<Componente>(t1.Id)).Version, estadoCambio = "Existente" }, Json);
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
@@ -195,7 +195,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var ep = await _e.Componente(d, "endpoint", "/polizas", parent: api.Id);
         var bd = await _e.Componente(d, "db", "aurora-db");
         var tabla = await _e.Componente(d, "tabla", "POLIZA", parent: bd.Id);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/relaciones", new { origenId = ep.Id, destinoId = tabla.Id });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         var rel = await Leer<Relacion>((await r.Content.ReadFromJsonAsync<CrearRelacion.CrearRelacionResponse>(Json))!.Id);
@@ -210,7 +210,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var otro = await Abierto();
         var a = await _e.Componente(d, "api", "a");
         var b = await _e.Componente(otro, "api", "b");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/relaciones", new { origenId = a.Id, destinoId = b.Id });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
@@ -222,7 +222,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
         var a = await _e.Componente(d, "api", "a");
         var b = await _e.Componente(d, "api", "b");
         var rel = await _e.Relacion(d, a.Id, b.Id, "rest");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         using (var db = _e.F.NuevoDb(_e.Editor)) { (await db.Relaciones.SingleAsync(x => x.Id == rel.Id)).EstadoCambio = EstadoCambio.Existente; await db.SaveChangesAsync(); }
         var r = await c.PatchAsJsonAsync($"/api/relaciones/{rel.Id}", new { version = (await Leer<Relacion>(rel.Id)).Version, orden = 2 }, Json);
         Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
@@ -242,7 +242,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     {
         var d = await Abierto();
         var api = await _e.Componente(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         foreach (var x in new[] { 1, 2 })
             Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync($"/api/deploys/{d}/vistas", new { componenteId = api.Id, layout = new { zoom = x } })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync($"/api/deploys/{d}/vistas", new { layout = new { zoom = 9 } })).StatusCode);
@@ -256,7 +256,7 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     public async Task Edicion_QuedaComoOperacionFirmada()
     {
         var d = await Abierto();
-        var id = await _e.F.CrearUsuario(Roles.Editor, "Carla");
+        var id = await _e.F.CrearUsuario(Roles.Arquitecto, "Carla");
         string email;
         using (var db0 = _e.F.NuevoDb()) email = db0.Users.Single(u => u.Id == id).Email!;
         var c = _e.F.ClienteSinCsrf();

@@ -25,6 +25,19 @@ public class Proyecto
     public DateOnly? ObsolescenciaEl { get; set; }
 }
 
+/// Pertenencia de un JP o Dev a un proyecto (ADR 0014): decide qué diseños puede editar.
+/// Nunca se borra: quitar marca quién y cuándo, y volver a sumar crea una fila nueva. Vigente = sin QuitadoEn.
+public class MiembroProyecto
+{
+    public Guid Id { get; set; }
+    public Guid ProyectoId { get; set; }
+    public Guid UsuarioId { get; set; }
+    public DateTimeOffset CreadoEn { get; set; }
+    public Guid CreadoPor { get; set; }
+    public DateTimeOffset? QuitadoEn { get; set; }
+    public Guid? QuitadoPor { get; set; }
+}
+
 /// Identidad global y estable de una pieza; su contenido vive en sus versiones (Componente).
 public class Pieza
 {

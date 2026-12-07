@@ -11,6 +11,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
+    public DbSet<MiembroProyecto> Miembros => Set<MiembroProyecto>();
     public DbSet<Pieza> Piezas => Set<Pieza>();
     public DbSet<Deploy> Deploys => Set<Deploy>();
     public DbSet<Componente> Componentes => Set<Componente>();
@@ -33,6 +34,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
         base.OnModelCreating(b);
 
         b.Entity<Proyecto>().HasOne<Usuario>().WithMany().HasForeignKey(x => x.DadoDeBajaPor);
+        b.Entity<MiembroProyecto>(e =>
+        {
+            // Una sola pertenencia vigente por persona y proyecto; las quitadas quedan como historia.
+            e.HasIndex(x => new { x.ProyectoId, x.UsuarioId }).IsUnique().HasFilter("quitado_en IS NULL");
+            e.HasIndex(x => x.UsuarioId);
+            // Se va con el proyecto (el borrado físico es total); las cuentas no se borran, se bloquean.
+            e.HasOne<Proyecto>().WithMany().HasForeignKey(x => x.ProyectoId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.CreadoPor).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.QuitadoPor).OnDelete(DeleteBehavior.Restrict);
+        });
         b.Entity<Pieza>().HasOne<Proyecto>().WithMany().HasForeignKey(x => x.ProyectoDuenoId);
 
         b.Entity<Deploy>(e =>

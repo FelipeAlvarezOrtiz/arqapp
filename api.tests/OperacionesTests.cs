@@ -15,8 +15,8 @@ public sealed class OperacionesTests(PostgresFixture pg) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _a = await _f.CrearUsuario(Roles.Editor, "Ana");
-        _b = await _f.CrearUsuario(Roles.Editor, "Beto");
+        _a = await _f.CrearUsuario(Roles.Arquitecto, "Ana");
+        _b = await _f.CrearUsuario(Roles.Arquitecto, "Beto");
         using var db = _f.NuevoDb(_a);
         var ahora = _f.Reloj.GetUtcNow();
         var p = new Proyecto { Id = Guid.NewGuid(), Nombre = "AURORA", Origen = OrigenProyecto.AsIs, CreadoEn = ahora };
@@ -226,7 +226,7 @@ public sealed class OperacionesTests(PostgresFixture pg) : IAsyncLifetime
     [Fact]
     public async Task Deshacer_CreacionDeDeploy_SeRechaza()
     {
-        var c = await _f.CrearUsuario(Roles.Editor, "Carla");
+        var c = await _f.CrearUsuario(Roles.Arquitecto, "Carla");
         Guid nuevo;
         using (var db = _f.NuevoDb(c))
         {

@@ -4,7 +4,7 @@ using ArqApp.Datos;
 
 namespace ArqApp.Tests.Infra;
 
-/// Datos de prueba creados directo en la BD, firmados por Ana (Editor). Cada instancia tiene su propia API y base de datos.
+/// Datos de prueba creados directo en la BD, firmados por Ana (JP); Ana y Beto (Dev) son miembros de todo proyecto creado aquí. Cada instancia tiene su propia API y base de datos.
 public sealed class Escenario(PostgresFixture pg) : IAsyncLifetime
 {
     public ApiFactory F { get; } = new(pg);
@@ -13,8 +13,8 @@ public sealed class Escenario(PostgresFixture pg) : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        Editor = await F.CrearUsuario(Roles.Editor, "Ana");
-        Editor2 = await F.CrearUsuario(Roles.Editor, "Beto");
+        Editor = await F.CrearUsuario(Roles.JP, "Ana");
+        Editor2 = await F.CrearUsuario(Roles.Dev, "Beto");
     }
 
     public Task DisposeAsync() { F.Dispose(); return Task.CompletedTask; }
@@ -27,8 +27,13 @@ public sealed class Escenario(PostgresFixture pg) : IAsyncLifetime
         return e;
     }
 
-    public async Task<Guid> Proyecto(string nombre) =>
-        (await Guardar(new Proyecto { Id = Guid.NewGuid(), Nombre = nombre, Origen = OrigenProyecto.AsIs, CreadoEn = F.Reloj.GetUtcNow(), CreadoPor = Editor })).Id;
+    public async Task<Guid> Proyecto(string nombre)
+    {
+        var id = (await Guardar(new Proyecto { Id = Guid.NewGuid(), Nombre = nombre, Origen = OrigenProyecto.AsIs, CreadoEn = F.Reloj.GetUtcNow(), CreadoPor = Editor })).Id;
+        foreach (var u in new[] { Editor, Editor2 })
+            await Guardar(new MiembroProyecto { Id = Guid.NewGuid(), ProyectoId = id, UsuarioId = u, CreadoEn = F.Reloj.GetUtcNow() });
+        return id;
+    }
 
     public async Task<Guid> Deploy(Guid proyecto, EstadoDeploy estado, DateTimeOffset? desplegadoEn = null, string? codigo = null) =>
         (await Guardar(new Deploy

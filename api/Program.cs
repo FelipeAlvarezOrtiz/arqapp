@@ -27,6 +27,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ContextoOperacion>();
 builder.Services.AddScoped<Deshacer>();
 builder.Services.AddScoped<Vigencia>();
+builder.Services.AddScoped<Acceso>();
 builder.Services.AddScoped<Copiador>();
 builder.Services.AddScoped<Mezcla>();
 builder.Services.AddScoped<ArqApp.Negocio.CatalogoGlobal.Candidatas>();
@@ -66,7 +67,7 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 });
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto, Roles.Editor))
+    .AddPolicy(Politicas.Editar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto, Roles.JP, Roles.Dev))
     .AddPolicy(Politicas.Administrar, p => p.RequireRole(Roles.Administrador))
     .AddPolicy(Politicas.Gobernar, p => p.RequireRole(Roles.Administrador, Roles.Arquitecto))
     .AddPolicy(Politicas.Mcp, p => p.AddAuthenticationSchemes(TokenMcpHandler.Esquema).RequireAuthenticatedUser());
@@ -115,6 +116,7 @@ using (var scope = app.Services.CreateScope())
     var rm = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
     foreach (var rol in Roles.Todos)
         if (!await rm.RoleExistsAsync(rol)) await rm.CreateAsync(new IdentityRole<Guid>(rol));
+    await MigrarRoles.EjecutarAsync(scope.ServiceProvider, scope.ServiceProvider.GetRequiredService<TimeProvider>());
     var wiki = await scope.ServiceProvider.GetRequiredService<SembrarWiki.Handler>().Handle(Path.Combine(AppContext.BaseDirectory, "wiki"), default);
     if (!wiki.IsSuccess) throw new InvalidOperationException($"La semilla de la wiki falló: {wiki.Error}");
     if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Semilla:Activa"))

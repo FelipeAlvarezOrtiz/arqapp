@@ -9,6 +9,7 @@ import { fechaCorta } from '../core/estados';
 import { MigasService } from '../core/migas.service';
 import { SesionService, mensajeError } from '../core/sesion.service';
 import { ConfirmarDialog } from '../editor/confirmar.dialog';
+import { ModalDirective } from '../core/modal.directive';
 
 /// Configuración lista para pegar en cada cliente MCP. El origen es el de esta página (la API sirve la SPA y el MCP en el mismo host).
 export const clientesMcp = (origen: string, token: string) => {
@@ -23,7 +24,7 @@ export const clientesMcp = (origen: string, token: string) => {
 /// Perfil: tokens MCP de la persona. El valor del token se muestra una sola vez y no se guarda en ningún lado.
 @Component({
   selector: 'app-perfil',
-  imports: [FormsModule, ConfirmarDialog],
+  imports: [FormsModule, ConfirmarDialog, ModalDirective],
   styles: `
     :host { display: block; max-width: 800px; margin: 0 auto; padding: 24px 16px 48px; }
     h1 { margin: 0 0 4px; font-size: 22px; } h2 { font-size: 16px; margin: 24px 0 8px; }
@@ -59,9 +60,9 @@ export const clientesMcp = (origen: string, token: string) => {
       </tbody>
     </table>
     @if (creado(); as c) {
-      <div class="ov" (click)="$event.target === $event.currentTarget && cerrarToken()">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tk-t">
-          <div class="mh"><h2 id="tk-t">Token creado: {{ c.nombre }}</h2><p>Cópialo ahora: no se vuelve a mostrar.</p></div>
+      <!-- Solo Esc o "Listo": el token se muestra una vez, y un clic fuera no debe perderlo. -->
+      <dialog appModal #dlg class="modal" closedby="closerequest" aria-labelledby="tk-t" (close)="cerrarToken()">
+          <div class="mh"><h1 id="tk-t">Token creado: {{ c.nombre }}</h1><p>Cópialo ahora: no se vuelve a mostrar.</p></div>
           <div class="mb">
             <pre class="mono">{{ c.token }}</pre>
             <div><button type="button" class="btn" (click)="copiar(c.token)">{{ copiado() === 'token' ? 'Copiado' : 'Copiar token' }}</button></div>
@@ -71,15 +72,13 @@ export const clientesMcp = (origen: string, token: string) => {
               <div><button type="button" class="btn" (click)="copiar(k.texto, k.cliente)">{{ copiado() === k.cliente ? 'Copiado' : 'Copiar' }}</button></div>
             }
           </div>
-          <div class="mf"><button type="button" class="btn pri" (click)="cerrarToken()">Listo</button></div>
-        </div>
-      </div>
+          <div class="mf"><button type="button" class="btn pri" (click)="dlg.close()">Listo</button></div>
+      </dialog>
     }
     @if (porRevocar(); as t) {
       <app-confirmar titulo="Revocar {{ t.nombre }}" boton="Revocar" texto="Quien tenga este token deja de poder usarlo de inmediato. No se puede deshacer." (aceptar)="revocar(t)" (cerrar)="porRevocar.set(null)" />
     }
   `,
-  host: { '(document:keydown.escape)': 'creado() && cerrarToken()' },
 })
 export class PerfilComponent {
   readonly sesion = inject(SesionService);

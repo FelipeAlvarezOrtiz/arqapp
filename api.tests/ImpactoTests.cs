@@ -23,7 +23,7 @@ public sealed class ImpactoTests(PostgresFixture pg) : IAsyncLifetime
 
     private async Task<T> Get<T>(string url)
     {
-        var r = await (await _e.F.ClienteComo(Roles.Lector)).GetAsync(url);
+        var r = await (await _e.F.ClienteComo(Roles.QA)).GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         return (await r.Content.ReadFromJsonAsync<T>(Json))!;
     }
@@ -107,7 +107,7 @@ public sealed class ImpactoTests(PostgresFixture pg) : IAsyncLifetime
 
         Assert.Empty(await Dependientes(destino.PiezaId));
         Assert.Equal("Nuevo", Assert.Single(await Dependientes(destino.PiezaId, $"?deploy={dis}")).Nombre);
-        var r = await (await _e.F.ClienteComo(Roles.Lector)).GetAsync($"/api/piezas/{Guid.NewGuid()}/dependientes");
+        var r = await (await _e.F.ClienteComo(Roles.QA)).GetAsync($"/api/piezas/{Guid.NewGuid()}/dependientes");
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
@@ -137,7 +137,7 @@ public sealed class ImpactoTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal([("DEPLOY-1", "A", EstadoCambio.Nuevo), ("DEPLOY-2", "B", EstadoCambio.Modificado), ("DEPLOY-3", "C", EstadoCambio.Baja)],
             h.Select(x => (x.Codigo!, x.Proyecto, x.EstadoCambio)).ToArray());
         Assert.Equal(EstadoDeploy.Borrador, h[2].EstadoDeploy);
-        var r = await (await _e.F.ClienteComo(Roles.Lector)).GetAsync($"/api/piezas/{Guid.NewGuid()}/historia");
+        var r = await (await _e.F.ClienteComo(Roles.QA)).GetAsync($"/api/piezas/{Guid.NewGuid()}/historia");
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 }

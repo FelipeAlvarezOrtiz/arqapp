@@ -47,7 +47,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
     [Fact]
     public async Task CrearProyecto_AsIs_CreaDisenoBorradorVacio()
     {
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync("/api/proyectos", new { nombre = "AURORA", origen = "AsIs" });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         var resp = (await r.Content.ReadFromJsonAsync<CrearProyecto.CrearProyectoResponse>(Json))!;
@@ -67,9 +67,9 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CrearProyecto_ComoLector_403()
+    public async Task CrearProyecto_ComoQA_403()
     {
-        var c = await _e.F.ClienteComo(Roles.Lector);
+        var c = await _e.F.ClienteComo(Roles.QA);
         var r = await c.PostAsJsonAsync("/api/proyectos", new { nombre = "X", origen = "Nuevo" });
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
     }
@@ -78,7 +78,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
     public async Task CrearDiseno_CopiaMapaVigente()
     {
         var b = await Aurora();
-        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Editor), b.Proyecto);
+        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Arquitecto), b.Proyecto);
 
         using var db = _e.F.NuevoDb();
         var comps = await db.Componentes.Where(x => x.DeployId == diseno).ToListAsync();
@@ -103,7 +103,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
         var api2 = await _e.Componente(ds, "api", "polizas-api", pieza: b.Api.PiezaId, baseId: b.Api.Id, estado: EstadoCambio.Existente);
         await _e.Componente(ds, "endpoint", "/polizas/{id}/v2", parent: api2.Id, pieza: b.Endpoint.PiezaId, baseId: b.Endpoint.Id, estado: EstadoCambio.Modificado);
 
-        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Editor), b.Proyecto);
+        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Arquitecto), b.Proyecto);
 
         using var db = _e.F.NuevoDb();
         var comps = await db.Componentes.Where(x => x.DeployId == diseno).ToListAsync();
@@ -135,7 +135,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
         await _e.Relacion(d2, ep2.Id, tabla2.Id, "datos", estado: EstadoCambio.Existente);
         await _e.Relacion(d2, ep2.Id, y.Id, "datos", orden: 2);
 
-        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Editor), sini);
+        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Arquitecto), sini);
 
         using var db = _e.F.NuevoDb();
         var comps = await db.Componentes.Where(x => x.DeployId == diseno).ToListAsync();
@@ -155,7 +155,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
             await db0.SaveChangesAsync();
         }
 
-        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Editor), b.Proyecto);
+        var diseno = await CrearDiseno(await _e.F.ClienteComo(Roles.Arquitecto), b.Proyecto);
 
         using var db = _e.F.NuevoDb();
         var nuevo = await db.Componentes.SingleAsync(x => x.DeployId == diseno && x.PiezaId == b.Api.PiezaId);
@@ -170,7 +170,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
     [Fact]
     public async Task CrearDiseno_ProyectoInexistente_404()
     {
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/proyectos/{Guid.NewGuid()}/disenos", new { nombre = "X" });
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
@@ -181,7 +181,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
         var p = await _e.Proyecto("AURORA");
         var d = await _e.Deploy(p, EstadoDeploy.Borrador);
         var api = await _e.Componente(d, "api", "polizas-api");
-        var c = await _e.F.ClienteComo(Roles.Lector);
+        var c = await _e.F.ClienteComo(Roles.QA);
 
         var det = (await c.GetFromJsonAsync<DisenoDetalle>($"/api/deploys/{d}", Json))!;
 
@@ -199,7 +199,7 @@ public sealed class DisenosTests(PostgresFixture pg) : IAsyncLifetime
         var p = await _e.Proyecto("AURORA");
         await _e.Deploy(p, EstadoDeploy.Borrador, codigo: "DEPLOY-0001");
         var d2 = await _e.Deploy(p, EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
 
         var r = await c.PatchAsJsonAsync($"/api/deploys/{d2}", new { codigo = "DEPLOY-0001" });
         Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);

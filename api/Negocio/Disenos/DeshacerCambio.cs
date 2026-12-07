@@ -6,11 +6,12 @@ namespace ArqApp.Negocio.Disenos;
 
 public sealed class DeshacerCambio
 {
-    public sealed class Handler(Deshacer deshacer, ContextoOperacion ctx)
+    public sealed class Handler(Deshacer deshacer, ContextoOperacion ctx, Acceso acceso)
     {
         public async Task<Result<ResultadoDeshacer>> Handle(Guid deployId, CancellationToken ct)
         {
             if (ctx.UsuarioId is not Guid u) return Result<ResultadoDeshacer>.Failure("No hay una sesión activa.");
+            if (await acceso.NoEditaDisenoAsync<ResultadoDeshacer>(deployId, ct) is { } no) return no;
             ResultadoDeshacer r;
             try { r = await deshacer.DeshacerAsync(deployId, u); }
             catch (DbUpdateConcurrencyException) { r = new(EstadoResultado.NadaQueHacer, "Ya se había aplicado."); } // doble clic

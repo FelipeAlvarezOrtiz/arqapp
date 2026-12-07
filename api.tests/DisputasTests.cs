@@ -20,7 +20,7 @@ public sealed class DisputasTests(PostgresFixture pg) : IAsyncLifetime
 
     private async Task<ObtenerDisputas.Disputa[]> Disputas(Guid deploy)
     {
-        var r = await (await _e.F.ClienteComo(Roles.Lector)).GetAsync($"/api/deploys/{deploy}/disputas");
+        var r = await (await _e.F.ClienteComo(Roles.QA)).GetAsync($"/api/deploys/{deploy}/disputas");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         return (await r.Content.ReadFromJsonAsync<ObtenerDisputas.Disputa[]>(Json))!;
     }

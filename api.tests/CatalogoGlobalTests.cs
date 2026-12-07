@@ -23,7 +23,7 @@ public sealed class CatalogoGlobalTests(PostgresFixture pg) : IAsyncLifetime
 
     private async Task<T> Get<T>(string url)
     {
-        var c = await _e.F.ClienteComo(Roles.Lector);
+        var c = await _e.F.ClienteComo(Roles.QA);
         var r = await c.GetAsync(url);
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         return (await r.Content.ReadFromJsonAsync<T>(Json))!;
@@ -112,7 +112,7 @@ public sealed class CatalogoGlobalTests(PostgresFixture pg) : IAsyncLifetime
         await _e.Relacion(m.Deploy, m.Endpoint.Id, m.Fn.Id, "datos");
         await _e.Relacion(m.Deploy, m.Fn.Id, m.Tabla.Id, "usa");
         var d = await _e.Deploy(await _e.Proyecto("Inspecciones"), EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var r = await c.PostAsJsonAsync($"/api/deploys/{d}/desde-catalogo", new { piezaId = m.Endpoint.PiezaId });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         var resp = (await r.Content.ReadFromJsonAsync<AgregarDesdeCatalogo.AgregarDesdeCatalogoResponse>(Json))!;
@@ -132,7 +132,7 @@ public sealed class CatalogoGlobalTests(PostgresFixture pg) : IAsyncLifetime
     {
         var m = await Aurora();
         var d = await _e.Deploy(await _e.Proyecto("Inspecciones"), EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         var url = $"/api/deploys/{d}/desde-catalogo";
         Assert.Equal(HttpStatusCode.Created, (await c.PostAsJsonAsync(url, new { piezaId = m.Api.PiezaId })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await c.PostAsJsonAsync(url, new { piezaId = m.Api.PiezaId })).StatusCode);
@@ -150,7 +150,7 @@ public sealed class CatalogoGlobalTests(PostgresFixture pg) : IAsyncLifetime
         await _e.Componente(retiro, "api", "polizas-api", pieza: m.Api.PiezaId, baseId: api.Id, estado: EstadoCambio.Baja);
 
         var d = await _e.Deploy(await _e.Proyecto("Inspecciones"), EstadoDeploy.Borrador);
-        var c = await _e.F.ClienteComo(Roles.Editor);
+        var c = await _e.F.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NotFound, (await c.PostAsJsonAsync($"/api/deploys/{d}/desde-catalogo", new { piezaId = x.PiezaId })).StatusCode);
         using var db = _e.F.NuevoDb();
         Assert.False(await db.Componentes.AnyAsync(y => y.DeployId == d));

@@ -8,7 +8,8 @@ namespace ArqApp.Negocio.Proyectos;
 public sealed record DeployVigente(Guid Id, string? Codigo, DateTimeOffset DesplegadoEn);
 public sealed record DisenoResumen(Guid Id, string? Codigo, string Nombre, EstadoDeploy Estado, DateOnly Fecha, DateTimeOffset? DesplegadoEn);
 public sealed record ProyectoResumen(Guid Id, string Nombre, OrigenProyecto Origen, DeployVigente? Vigente, IReadOnlyList<DisenoResumen> Abiertos, IReadOnlyList<DisenoResumen> Desplegados, DateTimeOffset ActualizadoEn, Baja? Baja,
-    DateOnly? ObsolescenciaEl, IReadOnlyList<ProyectoRef> Dependencias);
+    DateOnly? ObsolescenciaEl, IReadOnlyList<ProyectoRef> Dependencias, IReadOnlyList<MiembroResumen> Miembros);
+public sealed record MiembroResumen(Guid Id, string Nombre, string Rol);
 public sealed record Baja(DateTimeOffset En, string Por);
 
 public sealed class ListarProyectos
@@ -32,6 +33,13 @@ public sealed class ListarProyectos
                               join pz in db.Piezas.AsNoTracking() on c.PiezaId equals pz.Id
                               where ids.Contains(pz.ProyectoDuenoId) && c.EstadoCambio != EstadoCambio.Baja
                               select new { c.DeployId, pz.ProyectoDuenoId }).Distinct().ToListAsync(ct);
+            var miembros = (await (from m in db.Miembros.AsNoTracking().Where(m => m.QuitadoEn == null)
+                                   join u in db.Users.AsNoTracking() on m.UsuarioId equals u.Id
+                                   join ur in db.UserRoles.AsNoTracking() on u.Id equals ur.UserId
+                                   join rol in db.Roles.AsNoTracking() on ur.RoleId equals rol.Id
+                                   orderby rol.Name descending, u.Nombre // JP antes que Dev
+                                   select new { m.ProyectoId, M = new MiembroResumen(u.Id, u.Nombre, rol.Name!) }).ToListAsync(ct))
+                .ToLookup(x => x.ProyectoId, x => x.M);
             var deploys = await db.Deploys.AsNoTracking().OrderBy(d => d.CreadoEn).ToListAsync(ct);
             var ultimaOp = await db.Operaciones.GroupBy(o => o.DeployId).Select(g => new { g.Key, Max = g.Max(o => o.CreadoEn) }).ToDictionaryAsync(x => x.Key, x => x.Max, ct);
             IReadOnlyList<ProyectoResumen> r = proyectos.Select(p =>
@@ -46,7 +54,8 @@ public sealed class ListarProyectos
                     propios.Select(d => ultimaOp.TryGetValue(d.Id, out var f) ? f : d.CreadoEn).Append(p.CreadoEn).Max(),
                     p.DadoDeBajaEn is { } en ? new Baja(en, p.DadoDeBajaPor is { } u && nombres.TryGetValue(u, out var n) ? n : "?") : null,
                     p.ObsolescenciaEl,
-                    usos.Where(u => vivos.Contains(u.DeployId) && u.ProyectoDuenoId != p.Id).Select(u => avisables[u.ProyectoDuenoId]).Distinct().ToList());
+                    usos.Where(u => vivos.Contains(u.DeployId) && u.ProyectoDuenoId != p.Id).Select(u => avisables[u.ProyectoDuenoId]).Distinct().ToList(),
+                    miembros[p.Id].ToList());
             }).ToList();
             return Result<IReadOnlyList<ProyectoResumen>>.Success(r);
         }

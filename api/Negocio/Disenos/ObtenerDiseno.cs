@@ -7,7 +7,7 @@ namespace ArqApp.Negocio.Disenos;
 
 public sealed class ObtenerDiseno
 {
-    public sealed class Handler(AppDbContext db, Vigencia vigencia, CatalogoTipos cat)
+    public sealed class Handler(AppDbContext db, Acceso acceso, Vigencia vigencia, CatalogoTipos cat)
     {
         public async Task<Result<DisenoDetalle>> Handle(Guid deployId, CancellationToken ct)
         {
@@ -30,7 +30,8 @@ public sealed class ObtenerDiseno
                 vistas.Select(v => new VistaDto(v.Id, v.ComponenteId, v.Layout, v.Version)).ToList(),
                 await vigencia.DesactualizadoAsync(deployId),
                 Pendientes.Calcular(cat, comps),
-                await CambiarEstado.AsIsPorConfirmarAsync(db, d, ct)));
+                await CambiarEstado.AsIsPorConfirmarAsync(db, d, ct),
+                new(await acceso.EditaAsync(d.ProyectoId, ct), await acceso.DirigeAsync(d.ProyectoId, ct))));
         }
     }
 }

@@ -1,4 +1,5 @@
-import { Component, ElementRef, afterNextRender, inject, input, output, signal, viewChild } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
+import { ModalDirective } from '../core/modal.directive';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../api/api';
 import { apiProyectosIdDisenosPost } from '../api/fn/api/api-proyectos-id-disenos-post';
@@ -7,25 +8,24 @@ import { mensajeError } from '../core/sesion.service';
 
 @Component({
   selector: 'app-nuevo-diseno',
-  imports: [FormsModule],
-  host: { '(document:keydown.escape)': 'cerrar.emit()' },
+  imports: [FormsModule, ModalDirective],
   template: `
-    <div class="ov" (click)="$event.target === $event.currentTarget && cerrar.emit()">
-      <form class="modal sm" (ngSubmit)="crear()" role="dialog" aria-modal="true" aria-labelledby="nd-t">
+    <dialog appModal #dlg class="modal sm" closedby="closerequest" aria-labelledby="nd-t" (close)="cerrar.emit()">
+      <form (ngSubmit)="crear()">
         <div class="mh">
-          <h2 id="nd-t">Nuevo diseño · {{ proyecto().nombre }}</h2>
+          <h1 id="nd-t">Nuevo diseño · {{ proyecto().nombre }}</h1>
           <p>{{ proyecto().vigente ? 'Copia el mapa vigente (' + (proyecto().vigente!.codigo ?? 'sin código') + '); todo parte como existente.' : 'El proyecto aún no tiene nada desplegado: el diseño parte vacío.' }}</p>
         </div>
         <div class="mb">
-          <label><span class="req">Nombre</span><input #nombreEl name="nombre" [(ngModel)]="nombre" required placeholder="ej: Integración de pagos" /></label>
+          <label><span class="req">Nombre</span><input autofocus name="nombre" [(ngModel)]="nombre" required placeholder="ej: Integración de pagos" /></label>
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         </div>
         <div class="mf">
-          <button type="button" class="btn" (click)="cerrar.emit()">Cancelar</button>
+          <button type="button" class="btn" (click)="dlg.close()">Cancelar</button>
           <button class="btn pri" [disabled]="ocupado() || !nombre.trim()">Crear diseño</button>
         </div>
       </form>
-    </div>
+    </dialog>
   `,
 })
 export class NuevoDisenoDialog {
@@ -33,13 +33,10 @@ export class NuevoDisenoDialog {
   readonly proyecto = input.required<ProyectoResumen>();
   readonly cerrar = output<void>();
   readonly creado = output<string>();
-  private readonly nombreEl = viewChild<ElementRef<HTMLInputElement>>('nombreEl');
 
   nombre = '';
   readonly ocupado = signal(false);
   readonly error = signal('');
-
-  constructor() { afterNextRender(() => this.nombreEl()?.nativeElement.focus()); }
 
   async crear() {
     this.ocupado.set(true);

@@ -9,12 +9,13 @@ public sealed class ActualizarDiseno
     /// Por pieza en conflicto: "mia" | "desplegada".
     public sealed record ActualizarDisenoCommand(IReadOnlyDictionary<Guid, string>? Resoluciones);
 
-    public sealed class Handler(AppDbContext db, Mezcla mezcla)
+    public sealed class Handler(AppDbContext db, Acceso acceso, Mezcla mezcla)
     {
         public async Task<Result<Unit>> Handle(Guid deployId, ActualizarDisenoCommand c, CancellationToken ct)
         {
             var d = await db.Deploys.AsNoTracking().FirstOrDefaultAsync(x => x.Id == deployId, ct);
             if (d is null) return Result<Unit>.NotFound("El diseño no existe.");
+            if (!await acceso.EditaAsync(d.ProyectoId, ct)) return Acceso.Prohibido<Unit>();
             if (d.Estado == EstadoDeploy.Desplegado) return Result<Unit>.Conflict("El diseño ya está desplegado: su foto no cambia.");
             var res = c.Resoluciones ?? new Dictionary<Guid, string>();
             if (res.Values.Any(x => x is not ("mia" or "desplegada"))) return Result<Unit>.Failure("Cada resolución debe ser \"mia\" o \"desplegada\".");

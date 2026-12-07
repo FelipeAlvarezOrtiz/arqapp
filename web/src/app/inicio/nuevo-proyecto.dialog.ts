@@ -1,4 +1,5 @@
-import { Component, ElementRef, afterNextRender, inject, output, signal, viewChild } from '@angular/core';
+import { Component, inject, output, signal } from '@angular/core';
+import { ModalDirective } from '../core/modal.directive';
 import { FormsModule } from '@angular/forms';
 import { Api } from '../api/api';
 import { apiProyectosPost } from '../api/fn/api/api-proyectos-post';
@@ -7,14 +8,13 @@ import { mensajeError } from '../core/sesion.service';
 
 @Component({
   selector: 'app-nuevo-proyecto',
-  imports: [FormsModule],
-  host: { '(document:keydown.escape)': 'cerrar.emit()' },
+  imports: [FormsModule, ModalDirective],
   template: `
-    <div class="ov" (click)="$event.target === $event.currentTarget && cerrar.emit()">
-      <form class="modal sm" (ngSubmit)="crear()" role="dialog" aria-modal="true" aria-labelledby="np-t">
-        <div class="mh"><h2 id="np-t">Nuevo proyecto</h2><p>Un proyecto es un sistema (Emisión, Siniestros…).</p></div>
+    <dialog appModal #dlg class="modal sm" closedby="closerequest" aria-labelledby="np-t" (close)="cerrar.emit()">
+      <form (ngSubmit)="crear()">
+        <div class="mh"><h1 id="np-t">Nuevo proyecto</h1><p>Un proyecto es un sistema (Emisión, Siniestros…).</p></div>
         <div class="mb">
-          <label><span class="req">Nombre</span><input #nombreEl name="nombre" [(ngModel)]="nombre" required /></label>
+          <label><span class="req">Nombre</span><input autofocus name="nombre" [(ngModel)]="nombre" required /></label>
           <label>Descripción<textarea name="descripcion" [(ngModel)]="descripcion" rows="2"></textarea></label>
           <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px">
             <legend style="font-size:13px;font-weight:500;margin-bottom:4px">¿Tiene sistema actual (as-is) o es un sistema nuevo?</legend>
@@ -25,26 +25,23 @@ import { mensajeError } from '../core/sesion.service';
           @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         </div>
         <div class="mf">
-          <button type="button" class="btn" (click)="cerrar.emit()">Cancelar</button>
+          <button type="button" class="btn" (click)="dlg.close()">Cancelar</button>
           <button class="btn pri" [disabled]="ocupado() || !nombre.trim()">Crear</button>
         </div>
       </form>
-    </div>
+    </dialog>
   `,
 })
 export class NuevoProyectoDialog {
   private readonly api = inject(Api);
   readonly cerrar = output<void>();
   readonly creado = output<CrearProyectoResponse & { origen: OrigenProyecto }>();
-  private readonly nombreEl = viewChild<ElementRef<HTMLInputElement>>('nombreEl');
 
   nombre = '';
   descripcion = '';
   origen: OrigenProyecto = 'AsIs';
   readonly ocupado = signal(false);
   readonly error = signal('');
-
-  constructor() { afterNextRender(() => this.nombreEl()?.nativeElement.focus()); }
 
   async crear() {
     this.ocupado.set(true);

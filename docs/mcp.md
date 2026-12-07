@@ -4,7 +4,7 @@ La app expone un servidor MCP en `/mcp` (Streamable HTTP, sin estado). Se autent
 
 ## 1. Crear el token
 
-1. Levanta la API (`docker compose up -d` y `dotnet run --project api`) e inicia sesión en `/scalar` (`ana@andina.demo`, Editor).
+1. Levanta la API (`docker compose up -d` y `dotnet run --project api`) e inicia sesión en `/scalar` (`ana@andina.demo`, JP).
 2. `POST /api/tokens-mcp` con `{"nombre": "mi equipo", "dias": 90}` (envía el header `X-ArqApp: 1`). La respuesta trae `token` (`arq_...`). **Se muestra una sola vez**: en la base solo queda su hash SHA-256.
 3. `GET /api/tokens-mcp` lista los tuyos; `DELETE /api/tokens-mcp/{id}` revoca. Un token vencido o revocado recibe 401.
 
@@ -33,7 +33,7 @@ La IA lee los repos, consulta `catalogo_tipos` y `buscar_catalogo`, crea el proy
 
 ## Herramientas
 
-`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno`, `cargar_lote(deployId, componentes, relaciones?, orden?)`, `listar_wiki` y `leer_wiki(slug)` (el Markdown vigente de la página de ayuda). Escribir exige rol Administrador o Editor.
+`catalogo_tipos`, `listar_proyectos`, `listar_componentes(deployId)`, `buscar_catalogo(texto, tipo?)`, `crear_proyecto`, `crear_diseno`, `cargar_lote(deployId, componentes, relaciones?, orden?)`, `listar_wiki` y `leer_wiki(slug)` (el Markdown vigente de la página de ayuda). Escribir exige ser JP o Dev miembro del proyecto, o Administrador y Arquitecto (ADR 0014); `crear_proyecto` deja como miembro a quien lo crea.
 
 `orden` (`"columnas"` por defecto, o `"cebolla"`) fija cómo se acomoda el nivel raíz en la carga inicial. Columnas: web | gateway y externo | API | broker · job · mailing | cache | BD, con un máximo de 6 cajas por subcolumna. Cebolla: la web al centro y anillos hacia afuera en ese orden. Solo aplica si el diseño aún no tiene posiciones guardadas; lo calcula el editor la primera vez que alguien lo abre. Después se puede reordenar desde Ordenar → Por columnas o Cebolla (solo en el nivel raíz).
 

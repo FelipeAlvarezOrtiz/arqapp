@@ -38,7 +38,7 @@ En el catálogo, **Quién la usa** sobre `/polizas/{id}`: la usa `siniestros-api
 ## 6. Desplegar uno, actualizar el otro (2 min)
 
 1. Ana lleva 0103 por el ciclo de vida: **Enviar a revisión → Aprobar → Pasar a implementación → Desplegar**. Aprobar exige el código y los campos obligatorios completos.
-2. Beto recarga 0104: aparece la banda *"Otro diseño llegó a producción. Actualiza antes de desplegar."*, y desplegar queda bloqueado.
+2. Beto recarga 0104: aparece la banda *"Otro diseño llegó a producción. Actualiza antes de desplegar."*. Beto es Dev de Siniestros: puede actualizar y enviar a revisión, pero aprobar y desplegar es de Ana, su JP. En Emisión, donde no es miembro, Beto solo lee.
 3. **Actualizar** hace una mezcla de tres vías por pieza. Lo que no choca se trae solo, y `GET /polizas/{id}`, que ambos modificaron, queda como conflicto para que Beto elija cuál versión queda.
 4. La foto de 0103 queda inmutable: es la historia de arquitectura por DEPLOY.
 

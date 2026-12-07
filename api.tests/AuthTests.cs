@@ -119,7 +119,7 @@ public sealed class AuthTests(PostgresFixture pg) : IDisposable
     [Fact]
     public async Task Logout_CierraLaSesion()
     {
-        var c = await _f.ClienteComo(Roles.Editor);
+        var c = await _f.ClienteComo(Roles.Arquitecto);
         Assert.Equal(HttpStatusCode.NoContent, (await c.PostAsync("/api/auth/logout", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/api/auth/yo")).StatusCode);
     }
@@ -129,15 +129,15 @@ public sealed class AuthTests(PostgresFixture pg) : IDisposable
     {
         var conCsrf = await _f.ClienteComo(Roles.Administrador); // sesión válida
         conCsrf.DefaultRequestHeaders.Remove(CsrfHeaderMiddleware.Header);
-        var r = await conCsrf.PostAsJsonAsync("/api/usuarios", new { email = "x@arqapp.test", nombre = "X", password = ApiFactory.Clave, rol = Roles.Lector });
+        var r = await conCsrf.PostAsJsonAsync("/api/usuarios", new { email = "x@arqapp.test", nombre = "X", password = ApiFactory.Clave, rol = Roles.QA });
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
     }
 
     [Fact]
-    public async Task CrearUsuario_ComoEditor_Devuelve403()
+    public async Task CrearUsuario_ComoArquitecto_Devuelve403()
     {
-        var c = await _f.ClienteComo(Roles.Editor);
-        var r = await c.PostAsJsonAsync("/api/usuarios", new { email = "x@arqapp.test", nombre = "X", password = ApiFactory.Clave, rol = Roles.Lector });
+        var c = await _f.ClienteComo(Roles.Arquitecto);
+        var r = await c.PostAsJsonAsync("/api/usuarios", new { email = "x@arqapp.test", nombre = "X", password = ApiFactory.Clave, rol = Roles.QA });
         Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
     }
 
@@ -145,7 +145,7 @@ public sealed class AuthTests(PostgresFixture pg) : IDisposable
     public async Task CrearUsuario_ComoAdministrador_Devuelve201()
     {
         var c = await _f.ClienteComo(Roles.Administrador);
-        var r = await c.PostAsJsonAsync("/api/usuarios", new { email = "nuevo@arqapp.test", nombre = "Nuevo", password = ApiFactory.Clave, rol = Roles.Revisor });
+        var r = await c.PostAsJsonAsync("/api/usuarios", new { email = "nuevo@arqapp.test", nombre = "Nuevo", password = ApiFactory.Clave, rol = Roles.QA });
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
     }
 

@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { ModalDirective } from '../core/modal.directive';
 import { RouterLink } from '@angular/router';
 import { ProyectoResumen } from '../api/models';
 import { diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
@@ -6,8 +7,7 @@ import { diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
 /// Todos los diseños de un proyecto: los que están en curso y la historia de lo desplegado.
 @Component({
   selector: 'app-disenos',
-  imports: [RouterLink],
-  host: { '(document:keydown.escape)': 'cerrar.emit()' },
+  imports: [RouterLink, ModalDirective],
   styles: `
     h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -20,10 +20,9 @@ import { diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
   `,
   template: `
     @let p = proyecto();
-    <div class="ov" (click)="$event.target === $event.currentTarget && cerrar.emit()">
-      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ds-t">
+    <dialog appModal #dlg class="modal" closedby="any" aria-labelledby="ds-t" (close)="cerrar.emit()">
         <div class="mh">
-          <h2 id="ds-t">Diseños de {{ p.nombre }}</h2>
+          <h1 id="ds-t">Diseños de {{ p.nombre }}</h1>
           <p>{{ p.abiertos.length }} en curso · {{ p.desplegados.length }} {{ p.desplegados.length === 1 ? 'desplegado' : 'desplegados' }}</p>
         </div>
         <div class="mb">
@@ -56,9 +55,8 @@ import { diaCorto, etiquetaEstado, fechaCorta } from '../core/estados';
           }
           @if (!p.abiertos.length && !p.desplegados.length) { <p class="empty">Este proyecto aún no tiene diseños.</p> }
         </div>
-        <div class="mf"><button type="button" class="btn" (click)="cerrar.emit()">Cerrar</button></div>
-      </div>
-    </div>
+        <div class="mf"><button type="button" class="btn" (click)="dlg.close()">Cerrar</button></div>
+    </dialog>
   `,
 })
 export class DisenosDialog {

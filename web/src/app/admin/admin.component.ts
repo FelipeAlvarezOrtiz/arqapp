@@ -8,7 +8,7 @@ import { UsuarioResumen } from '../api/models';
 import { MigasService } from '../core/migas.service';
 import { mensajeError } from '../core/sesion.service';
 
-export const ROLES = ['Administrador', 'Arquitecto', 'Editor', 'Revisor', 'Lector'];
+import { ROLES } from '../core/permisos';
 
 /// Administración de cuentas (solo Administrador; la API lo hace cumplir y la ruta lleva un guard).
 @Component({
@@ -29,7 +29,7 @@ export const ROLES = ['Administrador', 'Arquitecto', 'Editor', 'Revisor', 'Lecto
   `,
   template: `
     <h1>Administración</h1>
-    <p class="empty">Cuentas de la herramienta. El rol decide quién edita (Administrador y Editor), quién solo revisa y quién administra.</p>
+    <p class="empty">Cuentas de la herramienta. Administrador y Arquitecto editan todo; JP y Dev, solo los proyectos donde son miembros (se asignan en el detalle de cada proyecto, en Inicio); QA solo lee.</p>
     @if (aviso()) { <p class="empty" role="status" style="margin-top:12px">{{ aviso() }}</p> }
     @if (error()) { <p class="error" role="alert" style="margin-top:12px">{{ error() }}</p> }
     <h2>Usuarios</h2>
@@ -67,7 +67,7 @@ export class AdminComponent {
   readonly error = signal('');
   readonly aviso = signal('');
   readonly ocupado = signal(false);
-  nombre = ''; email = ''; password = ''; rol = 'Editor';
+  nombre = ''; email = ''; password = ''; rol = 'Dev';
 
   constructor() { inject(MigasService).migas.set(['Administración']); void this.cargar(); }
 

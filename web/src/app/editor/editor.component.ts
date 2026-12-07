@@ -5,7 +5,6 @@ import { apiProyectosGet } from '../api/fn/api/api-proyectos-get';
 import { ProyectoResumen } from '../api/models';
 import { avisoProyecto, estaAbierto, etiquetaEstado } from '../core/estados';
 import { MigasService } from '../core/migas.service';
-import { puedeEditar } from '../core/permisos';
 import { ConfirmarDialog } from './confirmar.dialog';
 import { CrearDialog, NuevoElemento } from './crear.dialog';
 import { AgregarCatalogoDialog } from './agregar-catalogo.dialog';
@@ -168,7 +167,7 @@ export class EditorComponent {
     if (!this.store.editable()) return 'Este diseño no tiene contenido en este nivel.';
     return `${nivel ? nombreVisible(nivel) + ' está vacío' : 'El diseño está vacío'}: arrastra un elemento desde la paleta para empezar.`;
   });
-  readonly puedeEditar = computed(() => puedeEditar(this.store.rol()));
+  readonly puedeEditar = computed(() => this.store.permisos().editar);
   /// Proyectos dueños de piezas vivas del diseño que están dados de baja o con obsolescencia programada.
   readonly avisos = computed(() => {
     const vivos = (this.store.diseno()?.componentes ?? []).filter(c => c.estadoCambio !== 'Baja');
@@ -259,7 +258,7 @@ export class EditorComponent {
   }
 
   tecla(e: KeyboardEvent) {
-    if (document.querySelector('.ov') || (e.target as HTMLElement | null)?.closest?.('input,textarea,select')) return;
+    if (document.querySelector('dialog:modal') || (e.target as HTMLElement | null)?.closest?.('input,textarea,select')) return;
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) void this.store.rehacer(); else void this.store.deshacer(); return; }
     if (ctrl && k === 'k') { e.preventDefault(); this.abrirCrear(null); return; }

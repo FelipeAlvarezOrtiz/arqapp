@@ -8,11 +8,11 @@ public sealed class ActualizarDatosDiseno
 {
     public sealed record ActualizarDatosDisenoCommand(string? Codigo, string? Nombre, string? Objetivo, DateOnly? Fecha);
 
-    public sealed class Handler(AppDbContext db)
+    public sealed class Handler(AppDbContext db, Acceso acceso)
     {
         public async Task<Result<Unit>> Handle(Guid deployId, ActualizarDatosDisenoCommand c, CancellationToken ct)
         {
-            var g = await Guardas.DisenoEditableAsync(db, deployId, ct);
+            var g = await acceso.DisenoEditableAsync(deployId, ct);
             if (!g.IsSuccess) return g.Como<Unit>();
             var d = g.Value!;
 
