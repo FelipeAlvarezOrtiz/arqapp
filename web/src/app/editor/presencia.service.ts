@@ -3,7 +3,8 @@ import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } fro
 import { SesionService } from '../core/sesion.service';
 
 /// Una persona con el diseño abierto (DisenoHub.Presentes). `color`: 1..6, el token --presencia-N.
-export interface Presente { usuarioId: string; nombre: string; color: number; nivel: string | null; edita: boolean; seleccion: string[] }
+/// `editando`: la caja que tiene tomada porque la edita en el panel (solo aviso; la API no lo exige).
+export interface Presente { usuarioId: string; nombre: string; color: number; nivel: string | null; edita: boolean; seleccion: string[]; editando: string | null }
 interface Entrada { color: number; edita: boolean; sinCupo: boolean }
 export interface Cursor { x: number; y: number; t: number }
 
@@ -51,6 +52,18 @@ export class PresenciaService {
   }
 
   nivel(id: string | null) { this.enviar('Nivel', id); }
+
+  /// Quién tiene tomada esta caja (otra persona que la edita), o undefined.
+  tomadaPor(id: string | null | undefined) { return id ? this.presentes().find(p => p.editando === id) : undefined; }
+
+  /// Toma la caja que se edita en el panel, o la suelta con null. Sin conexión no hay a quién avisar: se edita igual.
+  private tomada: string | null = null;
+  editando(id: string | null) {
+    if (id === this.tomada) return;
+    this.tomada = id;
+    if (this.hub?.state === HubConnectionState.Connected && this.deployId)
+      this.hub.invoke<boolean>('Editando', id).then(ok => { if (!ok && this.tomada === id) this.tomada = null; }, () => undefined);
+  }
   /// Cursor y arrastre: a lo más uno cada 50 ms (~20 por segundo); gana el último.
   cursor(x: number, y: number) { this.limitar('Cursor', [x, y]); }
   arrastre(id: string, x: number, y: number) { this.limitar('Arrastre', [id, x, y]); }
@@ -71,7 +84,7 @@ export class PresenciaService {
     this.cupoLibre.set(false);
   }
 
-  private limpiar() { this.todos.set([]); this.cursores.set({}); this.conexionId.set(null); this.sinCupo.set(false); this.cupoLibre.set(false); }
+  private limpiar() { this.tomada = null; this.todos.set([]); this.cursores.set({}); this.conexionId.set(null); this.sinCupo.set(false); this.cupoLibre.set(false); }
 
   private readonly porEnviar = new Map<string, unknown[]>();
   private limitarT?: ReturnType<typeof setTimeout>;

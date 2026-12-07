@@ -44,6 +44,14 @@ public sealed class DisenoHub(Presencia presencia, AppDbContext db, Acceso acces
         await presencia.AvisarAsync(c.DeployId);
     }
 
+    /// Toma la caja que se edita en el panel (o la suelta con null). false: otra persona ya la tiene.
+    public async Task<bool> Editando(Guid? componenteId)
+    {
+        if (presencia.De(Context.ConnectionId) is not { } c || !presencia.Editando(c, componenteId)) return false;
+        await presencia.AvisarAsync(c.DeployId);
+        return true;
+    }
+
     public Task Cursor(double x, double y) =>
         presencia.De(Context.ConnectionId) is { } c
             ? Clients.OthersInGroup(Presencia.Grupo(c.DeployId)).SendAsync("Cursor", c.UsuarioId, x, y)

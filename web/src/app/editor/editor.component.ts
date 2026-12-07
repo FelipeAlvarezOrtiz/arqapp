@@ -81,8 +81,8 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
           (click)="conPaquete() && store.descargarPaquete()">Paquete para la IA</button>
         @if (puedeEditar()) {
           <button class="btn" type="button" [disabled]="!store.editable()" (click)="catalogo.set(true)">Agregar del catálogo</button>
-          <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.editable()" (click)="store.deshacer()">↶ Deshacer</button>
-          <button class="btn" type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" [disabled]="!store.editable()" (click)="store.rehacer()">↷ Rehacer</button>
+          <button class="btn" type="button" title="Deshacer (Ctrl+Z)" aria-label="Deshacer" [disabled]="!store.ordenable()" (click)="deshacer()">↶ Deshacer</button>
+          <button class="btn" type="button" title="Rehacer (Ctrl+Y)" aria-label="Rehacer" [disabled]="!store.ordenable()" (click)="rehacer()">↷ Rehacer</button>
         }
       </div>
       <nav class="crumbs" aria-label="Niveles">
@@ -214,7 +214,11 @@ export class EditorComponent {
     const cur = this.store.presencia.cursores(), ahora = this.ahora();
     return this.enMiNivel().flatMap(p => { const c = cur[p.usuarioId]; return c && ahora - c.t < 15_000 ? [{ usuarioId: p.usuarioId, nombre: p.nombre, color: p.color, x: c.x, y: c.y }] : []; });
   });
-  readonly seleccionAjena = computed(() => this.enMiNivel().flatMap(p => p.seleccion.map(id => ({ id, color: p.color }))));
+  /// Selección de otras personas (marco punteado) y la caja que editan (marco sólido con su nombre).
+  readonly seleccionAjena = computed(() => this.enMiNivel().flatMap(p => [
+    ...p.seleccion.filter(id => id !== p.editando).map(id => ({ id, color: p.color, editando: null as string | null })),
+    ...(p.editando ? [{ id: p.editando, color: p.color, editando: p.nombre }] : []),
+  ]));
   /// Lienzo a pantalla completa (Fullscreen API sobre el editor; si el navegador no lo permite, el mismo modo dentro de la ventana).
   readonly pantallaCompleta = signal(false);
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
@@ -252,7 +256,7 @@ export class EditorComponent {
       if (!sinGuardar.length) return;
       sinGuardar.forEach(id => this.ordenados.add(id));
       const nivel = untracked(this.store.nivel);
-      void this.store.guardarPosiciones(nivel, Object.fromEntries(sinGuardar.map(id => [id, pos[id]])));
+      void this.store.guardarPosiciones(nivel, Object.fromEntries(sinGuardar.map(id => [id, pos[id]])), false); // calculadas por la app: no se deshacen
     });
   }
 
@@ -278,6 +282,9 @@ export class EditorComponent {
     this.pantallaCompleta.set(true);
     await this.host.requestFullscreen?.().catch(() => undefined); // sin permiso o sin soporte: queda el modo dentro de la ventana
   }
+
+  async deshacer() { if (await this.store.deshacer()) this.diagrama()?.redibujar(); }
+  async rehacer() { if (await this.store.rehacer()) this.diagrama()?.redibujar(); }
 
   async pasarAEditar() { if (!(await this.store.presencia.pasarAEditar())) this.store.avisar('Ya no hay cupo libre.'); }
 
@@ -318,7 +325,7 @@ export class EditorComponent {
   tecla(e: KeyboardEvent) {
     if (document.querySelector('dialog:modal') || (e.target as HTMLElement | null)?.closest?.('input,textarea,select')) return;
     const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) void this.store.rehacer(); else void this.store.deshacer(); return; }
+    if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) void this.rehacer(); else void this.deshacer(); return; }
     if (ctrl && k === 'k') { e.preventDefault(); this.abrirCrear(null); return; }
     if (e.key === 'Delete' || e.key === 'Supr') { e.stopPropagation(); this.borrarSeleccion(); return; }
     if (k === 'f' && !ctrl && !e.altKey) { e.preventDefault(); void this.alternarPantallaCompleta(); return; }

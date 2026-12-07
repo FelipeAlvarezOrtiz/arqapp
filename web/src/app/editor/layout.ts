@@ -186,3 +186,29 @@ export function mezclarLayout<T extends Record<string, unknown>>(previo: T, camb
   }
   return r as T;
 }
+
+/// Los cambios que devuelven `previo` a como estaba antes de aplicar `cambios` (lo que no existía vuelve como null = borrar).
+export function inversoLayout(previo: Record<string, unknown>, cambios: Record<string, unknown>): Record<string, unknown> {
+  const r: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(cambios)) {
+    const sec = esObjeto(previo[k]) ? previo[k] : {};
+    r[k] = esObjeto(v) ? Object.fromEntries(Object.keys(v).map(id => [id, sec[id] ?? null])) : previo[k] ?? null;
+  }
+  return r;
+}
+
+/// ¿El layout sigue mostrando lo que dejaron estos cambios? Si otra persona movió algo de eso después, no.
+export function coincideLayout(layout: Record<string, unknown>, cambios: Record<string, unknown>): boolean {
+  const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return Object.entries(cambios).every(([k, v]) => {
+    const sec = esObjeto(layout[k]) ? layout[k] : {};
+    return esObjeto(v) ? Object.entries(v).every(([id, e]) => igual(sec[id], e)) : igual(layout[k], v);
+  });
+}
+
+/// Une dos cambios de layout por sección; ante la misma entrada gana `b`.
+export function unirCambios(a: Record<string, unknown>, b: Record<string, unknown>): Record<string, unknown> {
+  const r: Record<string, unknown> = { ...a };
+  for (const [k, v] of Object.entries(b)) r[k] = esObjeto(v) && esObjeto(r[k]) ? { ...r[k], ...v } : v;
+  return r;
+}

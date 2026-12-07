@@ -24,6 +24,8 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
         public int Color { get; } = color;
         public bool PuedeEditar { get; set; }
         public bool Edita { get; set; }
+        /// Caja que tiene tomada porque la está editando en el panel (solo aviso; la API no lo exige).
+        public Guid? Editando { get; set; }
     }
 
     private readonly Lock _l = new();
@@ -44,7 +46,7 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
                 _part[(deployId, usuarioId)] = p = new Participante(libre > 0 ? libre : usados.Count % Colores + 1);
             }
             p.PuedeEditar = puedeEditar;
-            p.Edita = puedeEditar && (p.Edita || Editando(deployId) < MaxEditando);
+            p.Edita = puedeEditar && (p.Edita || CuantosEditan(deployId) < MaxEditando);
             _con[ctx.ConnectionId] = new Conexion(ctx.ConnectionId, deployId, proyectoId, usuarioId, nombre, ctx) { Actividad = ++_reloj };
             return new Entrada(p.Color, p.Edita, puedeEditar && !p.Edita);
         }
@@ -70,13 +72,27 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
 
     public void Seleccion(Conexion c, Guid[] ids) { lock (_l) { c.Seleccion = ids; c.Actividad = ++_reloj; } }
 
+    /// Toma (o suelta, con null) una caja para editarla. Se concede solo si nadie más la tiene en ese diseño.
+    public bool Editando(Conexion c, Guid? componenteId)
+    {
+        lock (_l)
+        {
+            if (!_part.TryGetValue((c.DeployId, c.UsuarioId), out var p)) return false;
+            if (componenteId is not null && (!p.Edita || _part.Any(x => x.Key.Deploy == c.DeployId && x.Key.Usuario != c.UsuarioId && x.Value.Editando == componenteId)))
+                return false;
+            p.Editando = componenteId;
+            c.Actividad = ++_reloj;
+            return true;
+        }
+    }
+
     /// Quien miraba por falta de cupo pide editar: se vuelve a revisar el cupo.
     public bool PasarAEditar(Conexion c)
     {
         lock (_l)
         {
             if (!_part.TryGetValue((c.DeployId, c.UsuarioId), out var p) || !p.PuedeEditar) return false;
-            return p.Edita = p.Edita || Editando(c.DeployId) < MaxEditando;
+            return p.Edita = p.Edita || CuantosEditan(c.DeployId) < MaxEditando;
         }
     }
 
@@ -86,7 +102,7 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
         lock (_l)
             return _con.Values.Where(c => c.DeployId == deployId).GroupBy(c => c.UsuarioId)
                 .Select(g => g.MaxBy(c => c.Actividad)!)
-                .Select(c => { var p = _part[(deployId, c.UsuarioId)]; return new Presente(c.UsuarioId, c.Nombre, p.Color, c.Nivel, p.Edita, c.Seleccion); })
+                .Select(c => { var p = _part[(deployId, c.UsuarioId)]; return new Presente(c.UsuarioId, c.Nombre, p.Color, c.Nivel, p.Edita, c.Seleccion, p.Editando); })
                 .ToList();
     }
 
@@ -118,7 +134,8 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
                 if (!_part.TryGetValue((g.Key.DeployId, usuarioId), out var p)) continue;
                 var antes = p.Edita;
                 p.PuedeEditar = puede;
-                p.Edita = puede && (antes || Editando(g.Key.DeployId) < MaxEditando);
+                p.Edita = puede && (antes || CuantosEditan(g.Key.DeployId) < MaxEditando);
+                if (!p.Edita) p.Editando = null;
                 (edita, liberado) = (p.Edita, antes && !p.Edita);
             }
             await hub.Clients.Clients(g.Select(c => c.Id).ToList()).SendAsync("Permiso", new Entrada(0, edita, puede && !edita), ct);
@@ -137,9 +154,9 @@ public sealed class Presencia(IHubContext<DisenoHub> hub, IServiceScopeFactory s
         if (esperan.Count > 0) await hub.Clients.Clients(esperan).SendAsync("CupoLibre");
     }
 
-    private int Editando(Guid deployId) => _part.Count(x => x.Key.Deploy == deployId && x.Value.Edita);
+    private int CuantosEditan(Guid deployId) => _part.Count(x => x.Key.Deploy == deployId && x.Value.Edita);
 }
 
 public sealed record Entrada(int Color, bool Edita, bool SinCupo);
 
-public sealed record Presente(Guid UsuarioId, string Nombre, int Color, Guid? Nivel, bool Edita, Guid[] Seleccion);
+public sealed record Presente(Guid UsuarioId, string Nombre, int Color, Guid? Nivel, bool Edita, Guid[] Seleccion, Guid? Editando);

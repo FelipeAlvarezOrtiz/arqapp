@@ -74,8 +74,11 @@ import { TemaService } from '../core/tema.service';
     .remotos { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
     .cur { position: absolute; left: 0; top: 0; transition: transform 60ms linear; }
     .cur svg { display: block; filter: drop-shadow(0 0 1.5px var(--c)) drop-shadow(0 0 1.5px var(--c)); }
-    .cur span { position: absolute; left: 14px; top: 18px; padding: 1px 6px; border-radius: 4px; background: var(--c); color: var(--sobre-presencia); font-size: 11px; font-weight: 600; white-space: nowrap; }
-    .marco { position: absolute; left: 0; top: 0; border: 2px solid var(--c); border-radius: 8px; }
+    .remotos span { position: absolute; padding: 1px 6px; border-radius: 4px; background: var(--c); color: var(--sobre-presencia); font: 600 11px Geist, sans-serif; white-space: nowrap; }
+    .cur span { left: 14px; top: 18px; }
+    .marco { position: absolute; left: 0; top: 0; border: 2px dashed var(--c); border-radius: 8px; }
+    .marco.editando { border: 3px solid var(--c); }
+    .marco span { left: -3px; bottom: calc(100% + 2px); }
     @media (prefers-reduced-motion: reduce) { .cur { transition: none; } }
     .hint { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; z-index: 2; }
     .vacio { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 420px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.6; background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; padding: 20px 24px; pointer-events: none; z-index: 1; }
@@ -120,7 +123,9 @@ import { TemaService } from '../core/tema.service';
     </ejs-diagram>
     <div class="remotos" aria-hidden="true">
       @for (m of marcos(); track m.id + m.color) {
-        <div class="marco" [style.--c]="'var(--presencia-' + m.color + ')'" [style.width.px]="m.w" [style.height.px]="m.h" [style.transform]="'translate(' + m.x + 'px,' + m.y + 'px)'"></div>
+        <div class="marco" [class.editando]="!!m.editando" [style.--c]="'var(--presencia-' + m.color + ')'" [style.width.px]="m.w" [style.height.px]="m.h" [style.transform]="'translate(' + m.x + 'px,' + m.y + 'px)'">
+          @if (m.editando) { <span>{{ m.editando }} editando</span> }
+        </div>
       }
       @for (c of cursoresEnPantalla(); track c.usuarioId) {
         <div class="cur" [style.--c]="'var(--presencia-' + c.color + ')'" [style.transform]="'translate(' + c.x + 'px,' + c.y + 'px)'">
@@ -187,7 +192,8 @@ export class DiagramaComponent {
   readonly enArrastre = output<boolean>();
   /// Presencia en vivo: cursores y selección de otras personas en este nivel.
   readonly remotos = input<CursorRemoto[]>([]);
-  readonly seleccionAjena = input<{ id: string; color: number }[]>([]);
+  /// `editando`: nombre de quien edita esa caja (marco sólido con etiqueta); null = solo la tiene seleccionada (punteado).
+  readonly seleccionAjena = input<{ id: string; color: number; editando: string | null }[]>([]);
   /// Puntero propio y caja arrastrada, en coordenadas del diagrama (x, y: esquina superior izquierda de la caja).
   readonly cursor = output<{ x: number; y: number }>();
   readonly arrastre = output<{ id: string; x: number; y: number }>();
@@ -207,7 +213,7 @@ export class DiagramaComponent {
     return this.seleccionAjena().flatMap(s => {
       const n = tabla[aDiagrama(s.id)];
       if (n?.offsetX == null || n.offsetY == null || !n.width || !n.height) return [];
-      return [{ id: s.id, color: s.color, x: (n.offsetX - n.width / 2) * z - h - 4, y: (n.offsetY - n.height / 2) * z - v - 4, w: n.width * z + 8, h: n.height * z + 8 }];
+      return [{ id: s.id, color: s.color, editando: s.editando, x: (n.offsetX - n.width / 2) * z - h - 4, y: (n.offsetY - n.height / 2) * z - v - 4, w: n.width * z + 8, h: n.height * z + 8 }];
     });
   });
 
