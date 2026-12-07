@@ -11,6 +11,7 @@ using ArqApp.Negocio.Impacto;
 using ArqApp.Negocio.Paquete;
 using ArqApp.Negocio.Proyectos;
 using ArqApp.Negocio.Wiki;
+using ArqApp.Negocio.EnVivo;
 using System.Security.Claims;
 using ArqApp.Datos;
 using ArqApp.Operaciones;
@@ -30,6 +31,9 @@ builder.Services.AddScoped<Vigencia>();
 builder.Services.AddScoped<Acceso>();
 builder.Services.AddScoped<Copiador>();
 builder.Services.AddScoped<Mezcla>();
+builder.Services.AddScoped<AvisoCambios>();
+builder.Services.AddSingleton<Presencia>();
+builder.Services.AddSignalR();
 builder.Services.AddScoped<ArqApp.Negocio.CatalogoGlobal.Candidatas>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddHandlers();
@@ -165,6 +169,9 @@ app.Use(async (ctx, next) =>
     }
     if (Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var id)) op.UsuarioId = id;
     await next(ctx);
+    // Después de la request, ya confirmada la transacción: avisa a quienes tienen abiertos los diseños que cambiaron.
+    if (ctx.Response.StatusCode < 400)
+        await ctx.RequestServices.GetRequiredService<AvisoCambios>().EnviarAsync(ctx.Request.Headers[AvisoCambios.Header]);
 });
 app.UseAuthorization();
 
@@ -182,9 +189,10 @@ app.MapPaquete();
 app.MapTokensMcp();
 app.MapWiki();
 app.MapMcp("/mcp").RequireAuthorization(Politicas.Mcp);
-// La SPA: cualquier ruta que no sea /api ni /mcp devuelve index.html (un /api inexistente sigue dando 404).
+app.MapHub<DisenoHub>("/hubs/diseno");
+// La SPA: cualquier ruta que no sea /api, /mcp ni /hubs devuelve index.html (un /api inexistente sigue dando 404).
 // nonfile: sin él la ruta captura también main.js y compañía, y UseStaticFiles no los sirve.
-app.MapFallbackToFile("/{**ruta:nonfile:regex(^(?!api(/|$)|mcp(/|$)).*$)}", "index.html");
+app.MapFallbackToFile("/{**ruta:nonfile:regex(^(?!api(/|$)|mcp(/|$)|hubs(/|$)).*$)}", "index.html");
 
 app.Run();
 

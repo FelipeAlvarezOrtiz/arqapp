@@ -10,7 +10,7 @@ public enum EstadoResultado { Hecho, NadaQueHacer, Rechazado }
 public record ResultadoDeshacer(EstadoResultado Estado, string? Descripcion = null, string? BloqueadoPor = null);
 
 /// Deshacer y rehacer por usuario y por grupo: cada uno deshace solo lo suyo, y nunca pisa un cambio ajeno.
-public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx)
+public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx, ArqApp.Negocio.EnVivo.AvisoCambios aviso)
 {
     /// La vista salió del historial (es presentación): sus operaciones viejas quedan como historia y no se deshacen.
     private const string Vista = "vista";
@@ -114,6 +114,8 @@ public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx)
                 return new(EstadoResultado.Rechazado, $"No se puede {accion}: otro elemento depende de lo que cambiaría.");
             }
             await tx.CommitAsync();
+            // Suspendido: RegistrarOperaciones no marcó el diseño; las demás personas igual deben recargar.
+            aviso.Marcar(grupo[0].DeployId);
         }
         finally
         {

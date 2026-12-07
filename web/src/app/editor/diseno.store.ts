@@ -27,6 +27,7 @@ import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { SesionService, mensajeError, problema } from '../core/sesion.service';
 import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos, mezclarLayout } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
+import { PresenciaService } from './presencia.service';
 
 const SIN_PUERTOS: Puertos = {};
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
@@ -42,6 +43,7 @@ export class DisenoStore {
   private readonly api = inject(Api);
   private readonly sesion = inject(SesionService);
   private readonly catalogoSrv = inject(CatalogoService);
+  readonly presencia = inject(PresenciaService);
   readonly catalogo = this.catalogoSrv.catalogo;
 
   readonly diseno = signal<DisenoDetalle | null>(null);
@@ -86,9 +88,10 @@ export class DisenoStore {
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   /// Lo calcula la API según el rol y la pertenencia al proyecto (ADR 0014).
   readonly permisos = computed(() => this.diseno()?.permisos ?? { editar: false, dirigir: false });
-  readonly editable = computed(() => this.permisos().editar && estaAbierto(this.diseno()?.deploy.estado));
+  /// `presencia.edita()`: con 6 personas editando, la séptima mira (spec de presencia en vivo).
+  readonly editable = computed(() => this.permisos().editar && this.presencia.edita() && estaAbierto(this.diseno()?.deploy.estado));
   /// Mover cajas y flechas solo cambia la vista: se permite aunque el diseño esté cerrado o desplegado.
-  readonly ordenable = computed(() => this.permisos().editar);
+  readonly ordenable = computed(() => this.permisos().editar && this.presencia.edita());
   /// Por qué no se puede editar (barra de solo lectura), o '' si se puede.
   readonly motivoSoloLectura = computed(() => {
     const d = this.diseno();
@@ -96,6 +99,7 @@ export class DisenoStore {
     if (!this.permisos().editar) return this.rol() === 'QA'
       ? 'Tu rol es QA: puedes navegar y revisar todos los niveles, pero no editar.'
       : 'No eres miembro de este proyecto: puedes navegar y revisar todos los niveles, pero no editar. Pide a su JP que te sume.';
+    if (this.presencia.sinCupo()) return 'Ya hay 6 personas editando este diseño; entraste en solo lectura';
     const e = d.deploy.estado;
     if (e === 'Desplegado') return 'Este diseño ya está desplegado y se muestra en solo lectura: puedes mover las cajas para ordenarlo, pero no cambiar su contenido. Para proponer cambios, crea un diseño nuevo desde el inicio.';
     if (!estaAbierto(e)) return `Diseño ${etiquetaEstado(e).toLowerCase()}: reábrelo para editar.`;
@@ -118,6 +122,35 @@ export class DisenoStore {
     if (!d) return;
     try { this.aplicar(await this.api.invoke(apiDeploysIdGet, { id: d.deploy.id })); }
     catch (e) { this.avisar(mensajeError(e)); }
+  }
+
+  /// Se arrastra una caja: lo que llega de otras personas (recarga, posiciones) espera a que suelte.
+  readonly arrastrando = signal(false);
+  private recargaPendiente = false;
+  private movidosPendientes: [string | null, Record<string, unknown>][] = [];
+
+  /// Otra persona guardó un cambio del modelo (o llegó por MCP).
+  alCambio() {
+    if (this.arrastrando()) this.recargaPendiente = true;
+    else void this.recargar().then(() => this.cargarDisputas());
+  }
+
+  /// Otra persona ordenó cajas, flechas o etiquetas: se aplica sin recargar.
+  /// Devuelve si hay que redibujar el nivel visto (tramos y etiquetas solo se leen al construir el diagrama).
+  alMovido(nivel: string | null, cambios: Record<string, unknown>): boolean {
+    if (this.arrastrando()) { this.movidosPendientes.push([nivel, cambios]); return false; }
+    this.aplicarLayout(nivel, cambios);
+    return nivel === this.nivel() && ('tramos' in cambios || 'etiquetas' in cambios);
+  }
+
+  /// Terminó el arrastre propio: se aplica lo que llegó mientras tanto. Devuelve si hay que redibujar.
+  soltar(): boolean {
+    this.arrastrando.set(false);
+    const movidos = this.movidosPendientes;
+    this.movidosPendientes = [];
+    const redibujar = movidos.map(([n, c]) => this.alMovido(n, c)).some(Boolean);
+    if (this.recargaPendiente) { this.recargaPendiente = false; this.alCambio(); }
+    return redibujar;
   }
 
   async cargarDisputas() {

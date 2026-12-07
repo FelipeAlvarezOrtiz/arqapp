@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using ArqApp.Datos;
 using ArqApp.Negocio.Comun;
+using ArqApp.Negocio.EnVivo;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -14,7 +16,7 @@ public sealed class GuardarVista
     /// Una clave que no es objeto (p. ej. `orden`) se reemplaza; null en primer nivel la borra.
     public sealed record GuardarVistaCommand(Guid? ComponenteId, JsonObject Cambios);
 
-    public sealed class Handler(AppDbContext db, Acceso acceso)
+    public sealed class Handler(AppDbContext db, Acceso acceso, IHubContext<DisenoHub> hub, IHttpContextAccessor http)
     {
         private const int Intentos = 3;
 
@@ -33,6 +35,10 @@ public sealed class GuardarVista
                 try
                 {
                     await db.SaveChangesAsync(ct);
+                    // Sin operación ni "Cambio": las demás personas aplican lo movido sin recargar el diseño.
+                    var origen = http.HttpContext?.Request.Headers[AvisoCambios.Header].ToString();
+                    var grupo = string.IsNullOrEmpty(origen) ? hub.Clients.Group(Presencia.Grupo(deployId)) : hub.Clients.GroupExcept(Presencia.Grupo(deployId), origen);
+                    await grupo.SendAsync("Movido", c.ComponenteId, c.Cambios, ct);
                     return Result<Unit>.Success(Unit.Value);
                 }
                 // Otra persona guardó la misma vista entremedio (xmin), o creó la primera vista del nivel a la vez: se relee y se mezcla de nuevo.

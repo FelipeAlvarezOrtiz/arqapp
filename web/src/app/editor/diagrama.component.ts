@@ -163,6 +163,8 @@ export class DiagramaComponent {
   readonly moverExtremo = output<{ flecha: string; extremo: 'o' | 'd'; lado: Lado }>();
   /// Un tipo de la paleta soltado sobre el lienzo, en coordenadas del diagrama.
   readonly soltar = output<{ tipo: string; x: number; y: number }>();
+  /// Se está arrastrando una caja (hasta que se guarda su posición): lo que llega de otras personas espera a que termine.
+  readonly enArrastre = output<boolean>();
 
   private readonly d = viewChild.required<DiagramComponent>('d');
   private readonly host = inject(ElementRef<HTMLElement>).nativeElement as HTMLElement;
@@ -183,6 +185,7 @@ export class DiagramaComponent {
   readonly seleccionSinTiradores = this.seleccionConExtremos & ~(SelectorConstraints.ConnectorSourceThumb | SelectorConstraints.ConnectorTargetThumb);
 
   private construyendo = false;
+  private arrastrando = false;
   private claveActual = '';
   private pendientesMover: Posiciones = {};
   private moverT?: ReturnType<typeof setTimeout>;
@@ -208,6 +211,25 @@ export class DiagramaComponent {
       const id = this.seleccionado();
       if (this.listo()) untracked(() => this.marcar(id));
     });
+    // Posiciones que cambian sin reconstruir (lo que movió otra persona): se mueven las cajas en su lugar.
+    effect(() => {
+      const pos = this.posiciones();
+      if (this.listo()) untracked(() => this.ubicar(pos));
+    });
+  }
+
+  /// Redibuja desde el modelo (p. ej. tramos o etiquetas que movió otra persona, que no disparan reconstrucción).
+  redibujar() { if (!this.arrastrando) this.reconstruir(); }
+
+  private ubicar(pos: Posiciones) {
+    if (this.arrastrando) return;
+    for (const n of this.d().nodes) {
+      const p = n.id ? pos[deDiagrama(n.id)] : undefined;
+      if (!p) continue;
+      const x = p.x + (n.width ?? 0) / 2, y = p.y + (n.height ?? 0) / 2;
+      if (n.offsetX !== x || n.offsetY !== y) { n.offsetX = x; n.offsetY = y; }
+    }
+    this.d().dataBind();
   }
 
   private reconstruir() { this.construir(this.nodos(), this.flechas(), this.posiciones(), this.editable(), this.claveVista()); }
@@ -329,6 +351,7 @@ export class DiagramaComponent {
 
   alMover(e: IDraggingEventArgs) {
     const d = this.d();
+    if (e.state === 'Start' && !this.arrastrando) { this.arrastrando = true; this.enArrastre.emit(true); }
     if (e.state !== 'Completed') return;
     for (const n of d.nodes) {
       if (!n.id || n.offsetX == null || n.offsetY == null) continue;
@@ -345,6 +368,8 @@ export class DiagramaComponent {
       const t: Tramos = {};
       for (const id of Object.keys(this.tramos())) { const c = this.d().getObject(id) as ConnectorModel | undefined; if (c) t[id] = this.tramosDe(c); }
       if (Object.keys(t).length) this.tramosMovidos.emit(t);
+      this.arrastrando = false;
+      this.enArrastre.emit(false);
     }, 500);
   }
 

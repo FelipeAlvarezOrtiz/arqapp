@@ -8,6 +8,7 @@ import { MigasService } from '../core/migas.service';
 import { ConfirmarDialog } from './confirmar.dialog';
 import { CrearDialog, NuevoElemento } from './crear.dialog';
 import { AgregarCatalogoDialog } from './agregar-catalogo.dialog';
+import { AvataresComponent } from './avatares.component';
 import { Conexion, DiagramaComponent } from './diagrama.component';
 import { EstadoComponent } from './estado.component';
 import { DuplicadoDialog } from './duplicado.dialog';
@@ -22,7 +23,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
 
 @Component({
   selector: 'app-editor',
-  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent, AgregarCatalogoDialog],
+  imports: [RouterLink, DiagramaComponent, PaletaComponent, PanelComponent, PendientesComponent, CrearDialog, DuplicadoDialog, ConfirmarDialog, EstadoComponent, AgregarCatalogoDialog, AvataresComponent],
   providers: [DisenoStore],
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; }
@@ -64,6 +65,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <h1>{{ d.deploy.nombre }}</h1>
         <span class="chip" [class]="d.deploy.estado">{{ estado(d.deploy.estado) }}</span>
         <span class="sp"></span>
+        <app-avatares />
         <label class="tg"><input type="checkbox" switch [checked]="store.ocultarBaja()" (change)="store.ocultarBaja.set($any($event.target).checked)" /> Esconder borrados</label>
         <app-estado />
         <button class="btn" type="button" title="Revisa datos mínimos y reglas (endpoints sin pasos, colas sin consumidor…). Solo informa: no bloquea." (click)="store.validar()">Validar arquitectura</button>
@@ -97,6 +99,9 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
       }
       @for (a of avisos(); track a) { <div class="ro" role="status">⚠ {{ a }}</div> }
       @if (store.motivoSoloLectura()) { <div class="ro">{{ store.motivoSoloLectura() }}</div> }
+      @if (store.presencia.cupoLibre()) {
+        <div class="ro" role="status">Se liberó un cupo. <button class="btn" type="button" (click)="pasarAEditar()">Pasar a editar</button></div>
+      }
       @if (asis()) {
         <div class="asis">
           Proyecto as-is: puedes cargar lo que hoy está en producción con Claude vía MCP (crea un token en <a routerLink="/perfil">tu perfil</a> y sigue docs/mcp.md), o dibujarlo a mano.
@@ -109,7 +114,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
           <app-diagrama [nodos]="store.vista().nodos" [flechas]="store.vista().flechas" [contenedor]="store.tipoNivel()" [posiciones]="layout().posiciones"
             [editable]="store.editable()" [ordenable]="store.ordenable()" [claveVista]="claveVista()" [seleccionado]="store.seleccion()?.id ?? null" [mensajeVacio]="vacio()" [puertos]="store.puertosGuardados()" [tramos]="store.tramosGuardados()" [etiquetas]="store.etiquetasGuardadas()"
             (seleccionar)="store.seleccion.set($event)" (entrar)="store.entrar($event)" (movido)="mover($event)" (tramosMovidos)="store.guardarTramos(store.nivel(), $event)" (etiquetasMovidas)="store.guardarEtiquetas(store.nivel(), $event)"
-            (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" />
+            (conectar)="conectar($event)" (moverExtremo)="store.guardarPuerto(store.nivel(), $event.flecha, $event.extremo, $event.lado)" (soltar)="abrirCrear($event.tipo, { x: $event.x - 125, y: $event.y - 30 })" (enArrastre)="enArrastre($event)" />
           <app-pendientes />
         </div>
         <app-panel />
@@ -199,7 +204,14 @@ export class EditorComponent {
     const tecla = (e: KeyboardEvent) => this.tecla(e);
     document.addEventListener('keydown', tecla, true);
     inject(DestroyRef).onDestroy(() => document.removeEventListener('keydown', tecla, true));
-    effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); }); });
+    effect(() => { const id = this.id(); untracked(() => { this.store.nivel.set(null); this.store.seleccion.set(null); void this.store.cargar(id); void this.store.cargarPersonas(); void this.store.presencia.entrar(id); }); });
+    // Presencia en vivo: lo que hacen las demás personas llega por el hub.
+    const p = this.store.presencia;
+    p.alCambio = () => this.store.alCambio();
+    p.alMovido = (nivel, cambios) => { if (this.store.alMovido(nivel, cambios)) this.diagrama()?.redibujar(); };
+    inject(DestroyRef).onDestroy(() => { p.alCambio = p.alMovido = () => undefined; void p.salir(); });
+    effect(() => { const n = this.store.nivel(); untracked(() => p.nivel(n)); });
+    effect(() => { const s = this.store.seleccion(); untracked(() => p.seleccion(s ? [s.id] : [])); });
     // El estado de los DEPLOY cambia al aprobar o desplegar: se relee con cada diseño cargado.
     effect(() => { if (this.store.diseno()?.deploy.estado) untracked(() => this.api.invoke(apiProyectosGet).then(ps => this.proyectos.set(ps), () => undefined)); });
     effect(() => { const s = this.store.seleccion(); if (s?.tipo === 'nodo') untracked(() => void this.store.cargarDisputas()); });
@@ -222,6 +234,13 @@ export class EditorComponent {
   irA(id: string) { void this.router.navigate(['/disenos', id]); }
 
   mover(p: Posiciones) { void this.store.guardarPosiciones(this.store.nivel(), p); }
+
+  enArrastre(si: boolean) {
+    if (si) this.store.arrastrando.set(true);
+    else if (this.store.soltar()) this.diagrama()?.redibujar();
+  }
+
+  async pasarAEditar() { if (!(await this.store.presencia.pasarAEditar())) this.store.avisar('Ya no hay cupo libre.'); }
 
   abrirCrear(tipo: string | null, pos?: Punto) {
     if (!this.store.editable()) return;

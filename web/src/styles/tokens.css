@@ -22,6 +22,13 @@
   --modbg: light-dark(#FFF4DB, #2E2410);
   --del: light-dark(#B4322C, #F87171);
   --color-disputa: light-dark(#E0A800, #FACC15);
+  /* Presencia en vivo: un color por persona en el diseño. Lejos del verde, ámbar y rojo de los estados. */
+  --presencia-1: light-dark(#2563EB, #60A5FA);
+  --presencia-2: light-dark(#C026D3, #E879F9);
+  --presencia-3: light-dark(#EA580C, #FB923C);
+  --presencia-4: light-dark(#0D9488, #2DD4BF);
+  --presencia-5: light-dark(#7C3AED, #A78BFA);
+  --presencia-6: light-dark(#DB2777, #F472B6);
   --delbg: light-dark(#FDECEA, #2E1515);
   /* Métodos HTTP: colores propios, fijos en todos los temas (no siguen a --accent). */
   --m-get: light-dark(#15803D, #4ADE80);
