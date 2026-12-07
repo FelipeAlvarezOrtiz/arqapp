@@ -1,6 +1,6 @@
 # Presencia en vivo y lienzo a pantalla completa
 
-**Estado:** aprobado el 2026-12-07, sin código. Anotado en `docs/pendientes.md`.
+**Estado:** aprobado el 2026-12-07 y revisado por un lector aparte el mismo día (cuatro afirmaciones corregidas contra el código, dos decisiones del usuario), sin código. Anotado en `docs/pendientes.md`.
 **Relación:** es el nivel 2 de PROYECTO.md §12 sin el bloqueo suave, que se descartó: las ediciones simultáneas se resuelven con la versión que ya existe. También deja el canal para las disputas en tiempo real.
 
 ## Por qué
@@ -58,28 +58,41 @@ Hoy, si dos personas editan el mismo diseño, cada una ve aparecer o moverse caj
 - **Arrastre en vivo:** mientras otra persona arrastra una caja, se la ve moverse junto con su cursor. Al soltar, llega la posición final.
 - **Cambios ajenos:** cuando otra persona guarda un cambio, el diseño se recarga como hoy (`recargar()` del store). Si uno está arrastrando algo, la recarga espera a que suelte.
 - **Colores:** 6 tokens CSS con `light-dark()` (`--presencia-1` … `--presencia-6`). A cada persona le toca el primer color libre al entrar al diseño, así que no se repiten entre las presentes. Ningún color va fijo en los componentes (PROYECTO.md §2).
+- **Tope de 6 solo en el hub y la interfaz (decidido el 2026-12-07).** Es para que se entienda quién está, no es seguridad: los permisos siguen en la API como hoy. Una llamada directa a la API o por MCP puede editar sin ocupar cupo, y eso se acepta.
 - **Desde la séptima persona:** entra en solo lectura, ve a todas las demás y un aviso dice "Ya hay 6 personas editando este diseño; entraste en solo lectura". Cuando se libera un cupo, se avisa y se puede pasar a editar.
 - **Sin botón de "modo colaboración":** la presencia se activa sola cuando dos personas abren el mismo diseño. El hub está siempre arriba y no cuesta nada sin conexiones.
 
 ### Servidor
 
 - **Hub** `/hubs/diseno`, con autenticación por la misma cookie `HttpOnly` del mismo origen. No usa tokens en la URL ni en `localStorage`.
-- **Unirse a un diseño** (`Entrar(deployId)`): revisa con `Acceso` que la persona pueda ver el diseño y decide si edita o solo lee. Para editar hacen falta el permiso de edición y un cupo libre de los 6. El diseño en `Desplegado` es solo lectura para todas.
+- **Unirse a un diseño** (`Entrar(deployId)`): puede unirse quien puede abrir el diseño, que hoy es cualquier sesión (`ObtenerDiseno` no revisa permisos, y el editor le dice al no miembro "puedes navegar y revisar"). Así que la presencia la ve todo el que tiene el diseño abierto, QA incluido. `Acceso` no tiene una comprobación de "ver" y no hace falta agregarla. Lo que sí decide el hub es si la persona **edita** (ocupa cupo) o **mira**:
+  - edita quien tiene el permiso de edición del proyecto (`Acceso.EditaAsync`), sea para editar contenido (`editable`: Borrador o EnRevision) o solo para ordenar cajas (`ordenable`: cualquier estado, también Desplegado, como hoy en `GuardarVista`), y además consigue cupo;
+  - mira el resto: QA, quien no es miembro y quien llega cuando ya hay 6 editando. Quien mira no puede editar ni ordenar mientras siga así.
+  - *Decisión del autor:* el cupo y el color van **por usuario**, no por conexión. La misma persona con dos pestañas ocupa un cupo y tiene un solo avatar. El cupo se libera cuando se cierra la última conexión de esa persona en el diseño; una pestaña olvidada lo retiene hasta que se cierre o se corte la conexión.
 - **Estado de presencia en memoria:** un singleton con un diccionario concurrente por diseño (conexión → usuario, nombre, color, nivel, si edita). Se pierde al reiniciar la API y los clientes se vuelven a unir solos al reconectar.
 - **Mensajes efímeros** que se reenvían al grupo sin pasar por la base:
   - `Cursor(nivel, x, y)` en coordenadas del diagrama, no de la pantalla, porque cada persona tiene su propio zoom y desplazamiento. El cliente lo manda como máximo unas 20 veces por segundo.
   - `Nivel(componenteId?)` al navegar entre niveles.
   - `Seleccion(ids[])`.
   - `Arrastre(componenteId, x, y)` mientras se arrastra, con el mismo límite de frecuencia.
-- **Aviso de cambios:** después de un `SaveChangesAsync` que registró operaciones (`AppDbContext.RegistrarOperaciones`), se avisa `Cambio(deployId, usuarioId)` al grupo de cada DEPLOY afectado. Así cubre la web, el MCP y deshacer/rehacer sin tocar cada endpoint. El emisor no recarga su propio aviso.
+- **Aviso de cambios:** después de un `SaveChangesAsync` que registró operaciones (`AppDbContext.RegistrarOperaciones`), se avisa `Cambio(deployId, conexionOrigen)` al grupo de cada DEPLOY afectado. Así cubre la web y el MCP sin tocar cada endpoint.
+  - **Deshacer y rehacer no pasan por ahí:** `Deshacer` pone `ctx.Suspendido = true` antes de guardar (`Operaciones/Deshacer.cs:71`) y `RegistrarOperaciones` sale de inmediato (`AppDbContext.cs:118`). El aviso de esos dos casos se emite aparte, después del commit en `Deshacer`.
+  - *Decisión del autor:* el filtro del emisor va **por conexión**, no por usuario, para que la otra pestaña de la misma persona sí se entere. El front manda el id de conexión de SignalR en un header (por ejemplo `X-Conexion`) en cada request y el aviso excluye solo esa conexión. Lo que llega sin header (MCP) avisa a todas.
 - **Sesión y permisos:** una conexión larga no pasa por la validación del sello de seguridad cada minuto. Por eso:
   - el logout cierra las conexiones del usuario;
-  - quitar a alguien de un proyecto o cambiarle el rol lo saca de los grupos afectados, o lo pasa a solo lectura;
+  - quitar a alguien de un proyecto, o cambiarle el rol global (`UsuariosEndpoints`), vuelve a evaluar sus conexiones en todos los diseños abiertos: si ya no tiene permiso de edición, **pasa a mirar** y libera su cupo. No se lo expulsa, porque hoy cualquier sesión puede ver cualquier diseño (*decisión del autor*, coherente con el código);
   - el hub vuelve a revisar el sello de seguridad cada minuto, igual que la cookie.
 
 ### Layout sin pisarse (requisito)
 
-Hoy `GuardarVista` recibe el layout completo del nivel y gana el último (`diseno.store.ts`, `guardarLayout`). Con 6 personas, una borraría las posiciones de otra. El guardado pasa a ser **por caja**: el cliente envía solo las posiciones y etiquetas que cambió, y el servidor las mezcla en `vista.layout` dentro de la misma transacción, reintentando si choca la versión (`xmin`). La forma exacta del comando (un `PATCH` aparte o `GuardarVista` con mezcla) la decide quien construya. La cola del cliente (`colaLayout`) deja de hacer falta para evitar el 409.
+Hoy `GuardarVista` recibe el layout completo del nivel y gana el último (`diseno.store.ts`, `guardarLayout`). Con 6 personas, una borraría las posiciones de otra. El guardado pasa a ser **por entrada**: el cliente envía solo lo que cambió en cada sección del layout (`posiciones`, `etiquetas`, `puertos`, `tramos`), con la opción de **borrar** entradas, porque `guardarPuerto` borra los tramos de la flecha cuando cambia el lado (`diseno.store.ts:176-180`). El servidor lo mezcla en `vista.layout` dentro de la misma transacción y reintenta si choca la versión (`xmin`). También hay que resolver la carrera al crear la primera `Vista` de un nivel. La forma exacta del comando (un `PATCH` aparte o `GuardarVista` con mezcla) la decide quien construya.
+
+**Los movimientos salen del historial (decidido el 2026-12-07).** `Vista` deja de estar en `RegistroOperaciones.Auditadas`: el layout es presentación, no modelo (CLAUDE.md: la semántica va en tablas, la presentación en `jsonb`). Por eso:
+- mover una caja, una etiqueta, un puerto o un tramo no crea una operación firmada ni dispara `Cambio`;
+- al guardar, el hub reenvía la posición final a las demás personas (`Movido(nivel, cambios)`), que la aplican sobre el diagrama sin recargar;
+- se pierde Ctrl+Z para mover cajas; deshacer sigue para crear, editar y borrar. Las operaciones de vista que ya existen en la base quedan como historia; deshacer debe ignorarlas o rechazarlas con un mensaje claro.
+
+Por qué: con la foto del layout completo, cada vez que alguien soltara una caja las demás recargarían todo el diseño, y el deshacer de un movimiento se rechazaría apenas otra persona moviera cualquier otra caja del nivel. La cola del cliente (`colaLayout`) deja de hacer falta para evitar el 409.
 
 ### Despliegue
 
@@ -100,6 +113,7 @@ Por decidir al tomarla: si en este modo se permite editar propiedades (doble cli
 - Los nombres de los métodos del hub y del archivo (siguiendo `api/Negocio/<Tema>/`).
 - Cómo se dibujan los cursores sobre el diagrama de Syncfusion: una capa HTML encima que convierta coordenadas del diagrama a pantalla con `scrollSettings` (pantalla = diagrama × zoom − offset, como `diagrama.component.ts` ya hace para el centro visible).
 - La animación de los cursores (interpolar entre mensajes) y cuándo se oculta un cursor inactivo.
+- Las pruebas que asumen la vista auditada o el layout completo (`api.tests/DisenosTests.cs`, `EdicionTests.cs`) se ajustan a la mezcla por entrada y a que la vista ya no deja operación.
 - El orden de construcción, con esta sugerencia: 1) layout por caja; 2) hub, avatares y aviso de cambios; 3) cursores, selección y arrastre; 4) límite de 6; 5) pantalla completa.
 
 ## Hecho cuando
@@ -110,5 +124,6 @@ Con tres navegadores y tres cuentas en el mismo diseño:
 - ve sus cursores con nombre cuando están en el mismo nivel, ve la caja que seleccionan y ve moverse la caja que arrastran;
 - mover cajas a la vez no pisa las posiciones de nadie;
 - un cambio por MCP recarga el diseño de todas;
-- al quitar a una persona del proyecto, deja de recibir la presencia;
+- al quitar a una persona del proyecto, pasa a mirar y su cupo queda libre;
+- un deshacer de una persona recarga el diseño de las demás;
 - una séptima persona entra en solo lectura con el aviso.
