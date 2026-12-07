@@ -56,7 +56,7 @@ Se abre en Claude Code y se pide: *"implementa polizas-api según este paquete"*
 
 - **Licencia del diagrama:** Syncfusion Community no cubre uso corporativo. Las opciones son comprar la licencia o migrar a maxGraph (Apache-2.0), que es el plan B ([ADR 0011](adr/0011-licencia-syncfusion.md)).
 - **Base de datos:** corre en PostgreSQL, pero todo el acceso es por LINQ con EF Core, sin SQL escrito a mano ni funciones propias del motor. Pasar a Oracle es cambiar el proveedor y validar.
-- **Hosting:** es una sola app (la API sirve el Angular), así que se publica como un solo sitio en IIS ([ADR 0009](adr/0009-api-sirve-la-spa.md)).
+- **Hosting:** es una sola app (la API sirve el Angular), así que se publica como un solo sitio en IIS ([ADR 0009](adr/0009-api-sirve-la-spa.md)). La presencia en vivo usa SignalR (`/hubs/diseno`): en IIS hay que activar **WebSocket Protocol** y el F5 debe dejar pasar el upgrade a WebSocket (si no, cae a long polling, más lento). Una sola instancia; con más, sesiones pegajosas en el F5 o el backplane de Redis.
 - **Cuentas:** el login es local (Identity) con roles. Integrarlo con Entra ID es trabajo pendiente.
 - **Calidad:** el dominio tiene 142 pruebas, pero el MCP y la interfaz no tienen pruebas automáticas.
 
