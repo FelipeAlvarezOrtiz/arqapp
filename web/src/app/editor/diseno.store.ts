@@ -3,7 +3,7 @@ import { Api } from '../api/api';
 import { apiDeploysIdDisputasGet } from '../api/fn/api/api-deploys-id-disputas-get';
 import { apiDeploysIdGet } from '../api/fn/api/api-deploys-id-get';
 import { apiDeploysIdPatch } from '../api/fn/api/api-deploys-id-patch';
-import { apiDeploysIdVistasPut } from '../api/fn/api/api-deploys-id-vistas-put';
+import { apiDeploysIdVistasPatch } from '../api/fn/api/api-deploys-id-vistas-patch';
 import { apiDeploysIdComponentesPost } from '../api/fn/api/api-deploys-id-componentes-post';
 import { apiDeploysIdDuplicadosGet } from '../api/fn/api/api-deploys-id-duplicados-get';
 import { apiDeploysIdDesdeCatalogoPost } from '../api/fn/api/api-deploys-id-desde-catalogo-post';
@@ -25,7 +25,7 @@ import {
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { SesionService, mensajeError, problema } from '../core/sesion.service';
-import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos } from './layout';
+import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos, mezclarLayout } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
 
 const SIN_PUERTOS: Puertos = {};
@@ -165,43 +165,35 @@ export class DisenoStore {
 
   irANivel(id: string | null) { this.nivel.set(id); this.seleccion.set(null); }
 
-  /// Guarda posiciones del nivel en `vista.layout.nodos` (mezcla con lo ya guardado). Sin rol de edición, no hace nada.
-  guardarPosiciones(nivel: string | null, pos: Posiciones) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, nodos: { ...(previo.nodos ?? {}), ...pos } }));
-  }
+  /// Guarda posiciones del nivel en `vista.layout.nodos` (solo las que cambiaron). Sin rol de edición, no hace nada.
+  guardarPosiciones(nivel: string | null, pos: Posiciones) { return this.guardarLayout(nivel, { nodos: pos }); }
 
   /// Guarda el lado de la caja donde queda un extremo de flecha (`vista.layout.puertos`).
   guardarPuerto(nivel: string | null, flecha: string, extremo: 'o' | 'd', lado: Lado) {
-    // Con otro lado, los tramos guardados ya no calzan: la flecha vuelve a la ruta automática.
-    return this.guardarLayout(nivel, previo => {
-      const { [flecha]: _, ...tramos } = previo.tramos ?? {};
-      return { ...previo, tramos, puertos: { ...(previo.puertos ?? {}), [flecha]: { ...previo.puertos?.[flecha], [extremo]: lado } } };
-    });
+    // Con otro lado, los tramos guardados ya no calzan: se borran y la flecha vuelve a la ruta automática.
+    const previo = this.layouts()[clave(nivel)]?.puertos?.[flecha];
+    return this.guardarLayout(nivel, { puertos: { [flecha]: { ...previo, [extremo]: lado } }, tramos: { [flecha]: null } });
   }
 
   /// Guarda los tramos movidos a mano de una o más flechas (`vista.layout.tramos`).
-  guardarTramos(nivel: string | null, tramos: Tramos) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, tramos: { ...(previo.tramos ?? {}), ...tramos } }));
-  }
+  guardarTramos(nivel: string | null, tramos: Tramos) { return this.guardarLayout(nivel, { tramos }); }
 
   /// Guarda dónde quedó la etiqueta de una o más flechas (`vista.layout.etiquetas`).
-  guardarEtiquetas(nivel: string | null, etiquetas: Etiquetas) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, etiquetas: { ...(previo.etiquetas ?? {}), ...etiquetas } }));
-  }
+  guardarEtiquetas(nivel: string | null, etiquetas: Etiquetas) { return this.guardarLayout(nivel, { etiquetas }); }
 
-  private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {
+  /// Aplica en local y envía solo lo que cambió: la API lo mezcla con lo guardado, así nadie pisa lo que ordenó otra persona.
+  private async guardarLayout(nivel: string | null, cambios: Record<string, unknown>) {
     const d = this.diseno();
     if (!d || !this.ordenable()) return;
-    const k = clave(nivel);
-    const layout = cambio(this.layouts()[k] ?? {});
-    this.layouts.update(l => ({ ...l, [k]: layout }));
-    // En cola: dos PUT a la misma vista al mismo tiempo chocan (409). Cada uno lleva el layout completo, así que el último manda.
-    const envio = this.colaLayout.then(() => this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }));
-    this.colaLayout = envio.catch(() => undefined);
-    try { await envio; }
+    this.aplicarLayout(nivel, cambios);
+    try { await this.api.invoke(apiDeploysIdVistasPatch, { id: d.deploy.id, body: { componenteId: nivel, cambios: cambios as JsonObject } }); }
     catch (e) { this.avisar(mensajeError(e)); }
   }
-  private colaLayout: Promise<unknown> = Promise.resolve();
+
+  private aplicarLayout(nivel: string | null, cambios: Record<string, unknown>) {
+    const k = clave(nivel);
+    this.layouts.update(l => ({ ...l, [k]: mezclarLayout(l[k] ?? {}, cambios) }));
+  }
 
   // ---------- edición (Task 6): cada mutación llama a la API y recarga el diseño ----------
 

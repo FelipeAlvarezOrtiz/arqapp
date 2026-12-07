@@ -12,15 +12,18 @@ public record ResultadoDeshacer(EstadoResultado Estado, string? Descripcion = nu
 /// Deshacer y rehacer por usuario y por grupo: cada uno deshace solo lo suyo, y nunca pisa un cambio ajeno.
 public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx)
 {
+    /// La vista salió del historial (es presentación): sus operaciones viejas quedan como historia y no se deshacen.
+    private const string Vista = "vista";
+
     public async Task<ResultadoDeshacer> DeshacerAsync(Guid deployId, Guid usuarioId)
     {
         if (await Cerrado(deployId) is { } rechazo) return rechazo;
         var ultima = await db.Operaciones
-            .Where(o => o.DeployId == deployId && o.UsuarioId == usuarioId && !o.Deshecha)
+            .Where(o => o.DeployId == deployId && o.UsuarioId == usuarioId && !o.Deshecha && o.Entidad != Vista)
             .OrderByDescending(o => o.Secuencia).FirstOrDefaultAsync();
         if (ultima is null) return new(EstadoResultado.NadaQueHacer, "No hay cambios tuyos para deshacer en este diseño.");
 
-        var grupo = await db.Operaciones.Where(o => o.GrupoId == ultima.GrupoId && !o.Deshecha)
+        var grupo = await db.Operaciones.Where(o => o.GrupoId == ultima.GrupoId && !o.Deshecha && o.Entidad != Vista)
             .OrderByDescending(o => o.Secuencia).ToListAsync();
         return await Aplicar(grupo, usuarioId, deshacer: true);
     }
@@ -28,14 +31,14 @@ public sealed class Deshacer(AppDbContext db, ContextoOperacion ctx)
     public async Task<ResultadoDeshacer> RehacerAsync(Guid deployId, Guid usuarioId)
     {
         if (await Cerrado(deployId) is { } rechazo) return rechazo;
-        var propias = db.Operaciones.Where(o => o.DeployId == deployId && o.UsuarioId == usuarioId);
+        var propias = db.Operaciones.Where(o => o.DeployId == deployId && o.UsuarioId == usuarioId && o.Entidad != Vista);
         // Una operación nueva del usuario invalida todo lo que había deshecho antes.
         var ultimaVigente = await propias.Where(o => !o.Deshecha).MaxAsync(o => (long?)o.Secuencia) ?? 0;
         var siguiente = await propias.Where(o => o.Deshecha && o.Secuencia > ultimaVigente)
             .OrderBy(o => o.Secuencia).FirstOrDefaultAsync();
         if (siguiente is null) return new(EstadoResultado.NadaQueHacer, "No hay cambios tuyos para rehacer.");
 
-        var grupo = await db.Operaciones.Where(o => o.GrupoId == siguiente.GrupoId && o.Deshecha)
+        var grupo = await db.Operaciones.Where(o => o.GrupoId == siguiente.GrupoId && o.Deshecha && o.Entidad != Vista)
             .OrderBy(o => o.Secuencia).ToListAsync();
         return await Aplicar(grupo, usuarioId, deshacer: false);
     }

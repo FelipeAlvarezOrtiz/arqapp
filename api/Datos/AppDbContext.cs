@@ -73,6 +73,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
         {
             e.HasOne<Deploy>().WithMany().HasForeignKey(x => x.DeployId);
             e.HasOne<Componente>().WithMany().HasForeignKey(x => x.ComponenteId);
+            // Una vista por nivel (la raíz es ComponenteId null): dos primeros guardados a la vez chocan aquí y el segundo reintenta.
+            e.HasIndex(x => new { x.DeployId, x.ComponenteId }).IsUnique().AreNullsDistinct(false);
         });
 
         b.Entity<Operacion>(e =>

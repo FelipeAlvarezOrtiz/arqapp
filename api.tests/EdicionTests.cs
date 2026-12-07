@@ -238,18 +238,24 @@ public sealed class EdicionTests(PostgresFixture pg) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GuardarVista_Upsert()
+    public async Task GuardarVista_MezclaPorEntradaYSinOperacion()
     {
         var d = await Abierto();
         var api = await _e.Componente(d, "api", "polizas-api");
         var c = await _e.F.ClienteComo(Roles.Arquitecto);
-        foreach (var x in new[] { 1, 2 })
-            Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync($"/api/deploys/{d}/vistas", new { componenteId = api.Id, layout = new { zoom = x } })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync($"/api/deploys/{d}/vistas", new { layout = new { zoom = 9 } })).StatusCode);
+        async Task Patch(object body) =>
+            Assert.Equal(HttpStatusCode.NoContent, (await c.PatchAsJsonAsync($"/api/deploys/{d}/vistas", body)).StatusCode);
+        await Patch(new { componenteId = api.Id, cambios = new { nodos = new { a = new { x = 1 } } } });
+        await Patch(new { componenteId = api.Id, cambios = new { nodos = new { b = new { x = 2 } } } });
+        await Patch(new { componenteId = api.Id, cambios = new { nodos = new Dictionary<string, object?> { ["a"] = null } } });
+        await Patch(new { cambios = new { orden = "columnas" } });
         using var db = _e.F.NuevoDb();
         var vistas = await db.Vistas.Where(v => v.DeployId == d).ToListAsync();
         Assert.Equal(2, vistas.Count);
-        Assert.Equal(2, vistas.Single(v => v.ComponenteId == api.Id).Layout["zoom"]!.GetValue<int>());
+        var nodos = vistas.Single(v => v.ComponenteId == api.Id).Layout["nodos"]!.AsObject();
+        Assert.Equal(["b"], nodos.Select(n => n.Key));
+        Assert.Equal("columnas", vistas.Single(v => v.ComponenteId == null).Layout["orden"]!.GetValue<string>());
+        Assert.False(await db.Operaciones.AnyAsync(o => o.DeployId == d && o.Entidad == "vista"));
     }
 
     [Fact]

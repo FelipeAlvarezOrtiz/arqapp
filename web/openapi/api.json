@@ -1367,7 +1367,7 @@
       }
     },
     "/api/deploys/{id}/vistas": {
-      "put": {
+      "patch": {
         "tags": [
           "api"
         ],
@@ -3203,7 +3203,7 @@
       "GuardarVistaCommand": {
         "required": [
           "componenteId",
-          "layout"
+          "cambios"
         ],
         "type": "object",
         "properties": {
@@ -3214,7 +3214,7 @@
             ],
             "format": "uuid"
           },
-          "layout": {
+          "cambios": {
             "$ref": "#/components/schemas/JsonObject"
           }
         }

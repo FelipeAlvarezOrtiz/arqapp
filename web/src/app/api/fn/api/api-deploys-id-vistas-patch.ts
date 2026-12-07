@@ -9,13 +9,13 @@ import { RequestBuilder } from '../../request-builder';
 
 import { GuardarVistaCommand } from '../../models/guardar-vista-command';
 
-export interface ApiDeploysIdVistasPut$Params {
+export interface ApiDeploysIdVistasPatch$Params {
   id: string;
       body: GuardarVistaCommand
 }
 
-export function apiDeploysIdVistasPut(http: HttpClient, rootUrl: string, params: ApiDeploysIdVistasPut$Params, context?: HttpContext): Observable<StrictHttpResponse<void>> {
-  const rb = new RequestBuilder(rootUrl, apiDeploysIdVistasPut.PATH, 'put');
+export function apiDeploysIdVistasPatch(http: HttpClient, rootUrl: string, params: ApiDeploysIdVistasPatch$Params, context?: HttpContext): Observable<StrictHttpResponse<void>> {
+  const rb = new RequestBuilder(rootUrl, apiDeploysIdVistasPatch.PATH, 'patch');
   if (params) {
     rb.path('id', params.id, {});
     rb.body(params.body, 'application/json');
@@ -31,4 +31,4 @@ export function apiDeploysIdVistasPut(http: HttpClient, rootUrl: string, params:
   );
 }
 
-apiDeploysIdVistasPut.PATH = '/api/deploys/{id}/vistas';
+apiDeploysIdVistasPatch.PATH = '/api/deploys/{id}/vistas';

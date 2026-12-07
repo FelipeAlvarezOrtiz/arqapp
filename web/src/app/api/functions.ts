@@ -65,8 +65,8 @@ export type { ApiRelacionesIdDelete$Params as ApiRelacionesIdDelete$Params } fro
 export { apiRelacionesIdDelete as apiRelacionesIdDelete } from './fn/api/api-relaciones-id-delete';
 export type { ApiRelacionesIdPatch$Params as ApiRelacionesIdPatch$Params } from './fn/api/api-relaciones-id-patch';
 export { apiRelacionesIdPatch as apiRelacionesIdPatch } from './fn/api/api-relaciones-id-patch';
-export type { ApiDeploysIdVistasPut$Params as ApiDeploysIdVistasPut$Params } from './fn/api/api-deploys-id-vistas-put';
-export { apiDeploysIdVistasPut as apiDeploysIdVistasPut } from './fn/api/api-deploys-id-vistas-put';
+export type { ApiDeploysIdVistasPatch$Params as ApiDeploysIdVistasPatch$Params } from './fn/api/api-deploys-id-vistas-patch';
+export { apiDeploysIdVistasPatch as apiDeploysIdVistasPatch } from './fn/api/api-deploys-id-vistas-patch';
 export type { ApiCatalogoPiezasGet$Params as ApiCatalogoPiezasGet$Params } from './fn/api/api-catalogo-piezas-get';
 export { apiCatalogoPiezasGet as apiCatalogoPiezasGet } from './fn/api/api-catalogo-piezas-get';
 export type { ApiDeploysIdDuplicadosGet$Params as ApiDeploysIdDuplicadosGet$Params } from './fn/api/api-deploys-id-duplicados-get';

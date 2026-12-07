@@ -33,7 +33,7 @@ public static class EdicionEndpoints
                 (await h.Handle(id, ct)).ToHttp())
             .Produces(204).ProducesProblem(404).ProducesProblem(409);
 
-        g.MapPut("/deploys/{id:guid}/vistas", async (Guid id, GuardarVista.GuardarVistaCommand c, GuardarVista.Handler h, CancellationToken ct) =>
+        g.MapPatch("/deploys/{id:guid}/vistas", async (Guid id, GuardarVista.GuardarVistaCommand c, GuardarVista.Handler h, CancellationToken ct) =>
                 (await h.Handle(id, c, ct)).ToHttp())
             .Produces(204).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
     }

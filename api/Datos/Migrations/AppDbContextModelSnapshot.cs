@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207134805_MiembrosProyecto";
+    public override string LastMigrationId => "20261207154609_VistaUnica";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -695,8 +695,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ComponenteId")
                     .HasDatabaseName("ix_vista_componente_id");
 
-                b.HasIndex("DeployId")
-                    .HasDatabaseName("ix_vista_deploy_id");
+                var index = b.HasIndex("DeployId", "ComponenteId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_vista_deploy_id_componente_id");
+
+                NpgsqlIndexBuilderExtensions.AreNullsDistinct(index, false);
 
                 b.ToTable("vista");
             });

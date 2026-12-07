@@ -169,3 +169,20 @@ export function separar(cajas: { id: string; ancho: number; alto: number }[], po
   for (const [id, q] of p) if (q.x !== pos[id]?.x || q.y !== pos[id]?.y) out[id] = q;
   return out;
 }
+
+const esObjeto = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/// Mezcla cambios de layout como lo hace la API (PATCH /vistas): por sección, una entrada en null se borra;
+/// lo que no es objeto se reemplaza y null en primer nivel borra la clave.
+export function mezclarLayout<T extends Record<string, unknown>>(previo: T, cambios: Record<string, unknown>): T {
+  const r: Record<string, unknown> = { ...previo };
+  for (const [k, v] of Object.entries(cambios)) {
+    if (v === null) delete r[k];
+    else if (esObjeto(v)) {
+      const seccion = { ...(esObjeto(r[k]) ? r[k] : {}) };
+      for (const [id, e] of Object.entries(v)) { if (e === null) delete seccion[id]; else seccion[id] = e; }
+      r[k] = seccion;
+    } else r[k] = v;
+  }
+  return r as T;
+}
