@@ -3,6 +3,6 @@
 
 import { JsonObject } from '../models/json-object';
 export interface GuardarVistaCommand {
+  cambios: JsonObject;
   componenteId: (string | null);
-  layout: JsonObject;
 }

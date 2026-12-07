@@ -3,7 +3,7 @@ import { Api } from '../api/api';
 import { apiDeploysIdDisputasGet } from '../api/fn/api/api-deploys-id-disputas-get';
 import { apiDeploysIdGet } from '../api/fn/api/api-deploys-id-get';
 import { apiDeploysIdPatch } from '../api/fn/api/api-deploys-id-patch';
-import { apiDeploysIdVistasPut } from '../api/fn/api/api-deploys-id-vistas-put';
+import { apiDeploysIdVistasPatch } from '../api/fn/api/api-deploys-id-vistas-patch';
 import { apiDeploysIdComponentesPost } from '../api/fn/api/api-deploys-id-componentes-post';
 import { apiDeploysIdDuplicadosGet } from '../api/fn/api/api-deploys-id-duplicados-get';
 import { apiDeploysIdDesdeCatalogoPost } from '../api/fn/api/api-deploys-id-desde-catalogo-post';
@@ -25,8 +25,9 @@ import {
 import { CatalogoService, esContenedor } from '../core/catalogo.service';
 import { estaAbierto, etiquetaEstado } from '../core/estados';
 import { SesionService, mensajeError, problema } from '../core/sesion.service';
-import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos } from './layout';
+import { Etiquetas, Lado, ModoOrden, Posiciones, Puertos, Punto, Tramos, coincideLayout, inversoLayout, mezclarLayout, unirCambios } from './layout';
 import { DBO, esDescendiente, indice, listaPendientes, nombreVisible, traducir } from './traductor';
+import { PresenciaService } from './presencia.service';
 
 const SIN_PUERTOS: Puertos = {};
 /// `vista.layout`: {nodos:{<componente_id>:{x,y}}, …} (spec §5.2). Se conservan las demás claves.
@@ -34,6 +35,8 @@ export type Layout = { nodos?: Posiciones; puertos?: Puertos; tramos?: Tramos; e
 export interface Creacion { cmd: CrearComponenteCommand; pos?: Punto }
 export interface Persona { id: string; nombre: string }
 export type Seleccion = { tipo: 'nodo'; id: string } | { tipo: 'flecha'; id: string };
+/// Paso de la pila local de deshacer: un cambio de layout (se revierte aquí) o la marca de un cambio del modelo (lo deshace el servidor).
+type Paso = { tipo: 'layout'; nivel: string | null; antes: Record<string, unknown>; despues: Record<string, unknown>; t?: number } | { tipo: 'modelo' };
 
 /// Estado del editor: el modelo es el del servidor (GET /api/deploys/{id}); cada mutación llama a la API y recarga.
 /// Se provee en EditorComponent, así cada apertura parte limpia.
@@ -42,6 +45,7 @@ export class DisenoStore {
   private readonly api = inject(Api);
   private readonly sesion = inject(SesionService);
   private readonly catalogoSrv = inject(CatalogoService);
+  readonly presencia = inject(PresenciaService);
   readonly catalogo = this.catalogoSrv.catalogo;
 
   readonly diseno = signal<DisenoDetalle | null>(null);
@@ -86,9 +90,10 @@ export class DisenoStore {
   readonly rol = computed(() => this.sesion.usuario()?.rol ?? '');
   /// Lo calcula la API según el rol y la pertenencia al proyecto (ADR 0014).
   readonly permisos = computed(() => this.diseno()?.permisos ?? { editar: false, dirigir: false });
-  readonly editable = computed(() => this.permisos().editar && estaAbierto(this.diseno()?.deploy.estado));
+  /// `presencia.edita()`: con 6 personas editando, la séptima mira (spec de presencia en vivo).
+  readonly editable = computed(() => this.permisos().editar && this.presencia.edita() && estaAbierto(this.diseno()?.deploy.estado));
   /// Mover cajas y flechas solo cambia la vista: se permite aunque el diseño esté cerrado o desplegado.
-  readonly ordenable = computed(() => this.permisos().editar);
+  readonly ordenable = computed(() => this.permisos().editar && this.presencia.edita());
   /// Por qué no se puede editar (barra de solo lectura), o '' si se puede.
   readonly motivoSoloLectura = computed(() => {
     const d = this.diseno();
@@ -96,6 +101,7 @@ export class DisenoStore {
     if (!this.permisos().editar) return this.rol() === 'QA'
       ? 'Tu rol es QA: puedes navegar y revisar todos los niveles, pero no editar.'
       : 'No eres miembro de este proyecto: puedes navegar y revisar todos los niveles, pero no editar. Pide a su JP que te sume.';
+    if (this.presencia.sinCupo()) return 'Ya hay 6 personas editando este diseño; entraste en solo lectura';
     const e = d.deploy.estado;
     if (e === 'Desplegado') return 'Este diseño ya está desplegado y se muestra en solo lectura: puedes mover las cajas para ordenarlo, pero no cambiar su contenido. Para proponer cambios, crea un diseño nuevo desde el inicio.';
     if (!estaAbierto(e)) return `Diseño ${etiquetaEstado(e).toLowerCase()}: reábrelo para editar.`;
@@ -118,6 +124,35 @@ export class DisenoStore {
     if (!d) return;
     try { this.aplicar(await this.api.invoke(apiDeploysIdGet, { id: d.deploy.id })); }
     catch (e) { this.avisar(mensajeError(e)); }
+  }
+
+  /// Se arrastra una caja: lo que llega de otras personas (recarga, posiciones) espera a que suelte.
+  readonly arrastrando = signal(false);
+  private recargaPendiente = false;
+  private movidosPendientes: [string | null, Record<string, unknown>][] = [];
+
+  /// Otra persona guardó un cambio del modelo (o llegó por MCP).
+  alCambio() {
+    if (this.arrastrando()) this.recargaPendiente = true;
+    else void this.recargar().then(() => this.cargarDisputas());
+  }
+
+  /// Otra persona ordenó cajas, flechas o etiquetas: se aplica sin recargar.
+  /// Devuelve si hay que redibujar el nivel visto (tramos y etiquetas solo se leen al construir el diagrama).
+  alMovido(nivel: string | null, cambios: Record<string, unknown>): boolean {
+    if (this.arrastrando()) { this.movidosPendientes.push([nivel, cambios]); return false; }
+    this.aplicarLayout(nivel, cambios);
+    return nivel === this.nivel() && ('tramos' in cambios || 'etiquetas' in cambios);
+  }
+
+  /// Terminó el arrastre propio: se aplica lo que llegó mientras tanto. Devuelve si hay que redibujar.
+  soltar(): boolean {
+    this.arrastrando.set(false);
+    const movidos = this.movidosPendientes;
+    this.movidosPendientes = [];
+    const redibujar = movidos.map(([n, c]) => this.alMovido(n, c)).some(Boolean);
+    if (this.recargaPendiente) { this.recargaPendiente = false; this.alCambio(); }
+    return redibujar;
   }
 
   async cargarDisputas() {
@@ -165,43 +200,37 @@ export class DisenoStore {
 
   irANivel(id: string | null) { this.nivel.set(id); this.seleccion.set(null); }
 
-  /// Guarda posiciones del nivel en `vista.layout.nodos` (mezcla con lo ya guardado). Sin rol de edición, no hace nada.
-  guardarPosiciones(nivel: string | null, pos: Posiciones) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, nodos: { ...(previo.nodos ?? {}), ...pos } }));
-  }
+  /// Guarda posiciones del nivel en `vista.layout.nodos` (solo las que cambiaron). Sin rol de edición, no hace nada.
+  /// `deshacible`: false para las posiciones que calcula la app (cajas nuevas), que no son un movimiento del usuario.
+  guardarPosiciones(nivel: string | null, pos: Posiciones, deshacible = true) { return this.guardarLayout(nivel, { nodos: pos }, deshacible); }
 
   /// Guarda el lado de la caja donde queda un extremo de flecha (`vista.layout.puertos`).
   guardarPuerto(nivel: string | null, flecha: string, extremo: 'o' | 'd', lado: Lado) {
-    // Con otro lado, los tramos guardados ya no calzan: la flecha vuelve a la ruta automática.
-    return this.guardarLayout(nivel, previo => {
-      const { [flecha]: _, ...tramos } = previo.tramos ?? {};
-      return { ...previo, tramos, puertos: { ...(previo.puertos ?? {}), [flecha]: { ...previo.puertos?.[flecha], [extremo]: lado } } };
-    });
+    // Con otro lado, los tramos guardados ya no calzan: se borran y la flecha vuelve a la ruta automática.
+    const previo = this.layouts()[clave(nivel)]?.puertos?.[flecha];
+    return this.guardarLayout(nivel, { puertos: { [flecha]: { ...previo, [extremo]: lado } }, tramos: { [flecha]: null } });
   }
 
   /// Guarda los tramos movidos a mano de una o más flechas (`vista.layout.tramos`).
-  guardarTramos(nivel: string | null, tramos: Tramos) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, tramos: { ...(previo.tramos ?? {}), ...tramos } }));
-  }
+  guardarTramos(nivel: string | null, tramos: Tramos) { return this.guardarLayout(nivel, { tramos }); }
 
   /// Guarda dónde quedó la etiqueta de una o más flechas (`vista.layout.etiquetas`).
-  guardarEtiquetas(nivel: string | null, etiquetas: Etiquetas) {
-    return this.guardarLayout(nivel, previo => ({ ...previo, etiquetas: { ...(previo.etiquetas ?? {}), ...etiquetas } }));
-  }
+  guardarEtiquetas(nivel: string | null, etiquetas: Etiquetas) { return this.guardarLayout(nivel, { etiquetas }); }
 
-  private async guardarLayout(nivel: string | null, cambio: (previo: Layout) => Layout) {
+  /// Aplica en local y envía solo lo que cambió: la API lo mezcla con lo guardado, así nadie pisa lo que ordenó otra persona.
+  private async guardarLayout(nivel: string | null, cambios: Record<string, unknown>, deshacible = true) {
     const d = this.diseno();
     if (!d || !this.ordenable()) return;
-    const k = clave(nivel);
-    const layout = cambio(this.layouts()[k] ?? {});
-    this.layouts.update(l => ({ ...l, [k]: layout }));
-    // En cola: dos PUT a la misma vista al mismo tiempo chocan (409). Cada uno lleva el layout completo, así que el último manda.
-    const envio = this.colaLayout.then(() => this.api.invoke(apiDeploysIdVistasPut, { id: d.deploy.id, body: { componenteId: nivel, layout: layout as JsonObject } }));
-    this.colaLayout = envio.catch(() => undefined);
-    try { await envio; }
+    if (deshacible) this.anotar({ tipo: 'layout', nivel, antes: inversoLayout(this.layouts()[clave(nivel)] ?? {}, cambios), despues: cambios });
+    this.aplicarLayout(nivel, cambios);
+    try { await this.api.invoke(apiDeploysIdVistasPatch, { id: d.deploy.id, body: { componenteId: nivel, cambios: cambios as JsonObject } }); }
     catch (e) { this.avisar(mensajeError(e)); }
   }
-  private colaLayout: Promise<unknown> = Promise.resolve();
+
+  private aplicarLayout(nivel: string | null, cambios: Record<string, unknown>) {
+    const k = clave(nivel);
+    this.layouts.update(l => ({ ...l, [k]: mezclarLayout(l[k] ?? {}, cambios) }));
+  }
 
   // ---------- edición (Task 6): cada mutación llama a la API y recarga el diseño ----------
 
@@ -219,11 +248,12 @@ export class DisenoStore {
   }
 
   /// Llama a la API; pase lo que pase, recarga. Un error se muestra con el texto de la API.
-  private async mutar<T>(fn: (deployId: string) => Promise<T>): Promise<T | undefined> {
+  private async mutar<T>(fn: (deployId: string) => Promise<T>, marcar = true): Promise<T | undefined> {
     const d = this.diseno();
     if (!d) return undefined;
     try {
       const r = await fn(d.deploy.id);
+      if (marcar) this.anotar({ tipo: 'modelo' });
       await this.recargar();
       return r;
     } catch (e) {
@@ -255,6 +285,7 @@ export class DisenoStore {
     if (!d) return false;
     try {
       await this.api.invoke(apiDeploysIdPatch, { id: d.deploy.id, body: { codigo, nombre: null, objetivo: null, fecha: null } });
+      this.anotar({ tipo: 'modelo' });
       await this.recargar();
       return true;
     } catch (e) { this.avisar(mensajeError(e)); return false; }
@@ -266,6 +297,7 @@ export class DisenoStore {
     if (!d) return null;
     try {
       await this.api.invoke(apiDeploysIdEstadoPost, { id: d.deploy.id, body: { estado } });
+      this.anotar({ tipo: 'modelo' });
       await this.recargar();
       void this.cargarDisputas();
       return null;
@@ -296,7 +328,7 @@ export class DisenoStore {
     this.duplicados.set(null);
     const r = await this.mutar(async id => {
       const c = await this.api.invoke(apiDeploysIdComponentesPost, { id, body: cmd });
-      if (pos) await this.guardarPosiciones(cmd.parentId, { [c.id]: pos });
+      if (pos) await this.guardarPosiciones(cmd.parentId, { [c.id]: pos }, false); // es parte de crear
       return c;
     });
     if (r) this.seleccion.set({ tipo: 'nodo', id: r.id });
@@ -344,6 +376,8 @@ export class DisenoStore {
   pedirBorrar(id: string) {
     const d = this.diseno(), c = this.por().get(id);
     if (!d || !c || !this.editable()) return;
+    const t = this.presencia.tomadaPor(id);
+    if (t) { this.avisar(`${t.nombre} está editando esta caja; espera a que termine para eliminarla.`); return; }
     const cuantos = d.componentes.filter(x => esDescendiente(x.id, id, this.por())).length;
     if (cuantos > 1) this.porBorrar.set({ id, nombre: nombreVisible(c), cuantos, heredado: !!c.baseId });
     else void this.borrar(id);
@@ -357,14 +391,54 @@ export class DisenoStore {
     if (heredado) this.avisar('Quedó dado de baja en este diseño (se muestra en rojo tachado).');
   }
 
-  deshacer() { return this.deshacerORehacer(apiDeploysIdDeshacerPost, 'Deshecho', 'No hay cambios tuyos para deshacer.'); }
-  rehacer() { return this.deshacerORehacer(apiDeploysIdRehacerPost, 'Rehecho', 'No hay cambios para rehacer.'); }
+  // ---------- deshacer: pila local (como draw.io) para el layout; el modelo lo deshace el servidor ----------
 
-  private async deshacerORehacer(fn: typeof apiDeploysIdDeshacerPost, hecho: string, nada: string) {
-    if (!this.editable()) return;
-    const r: ResultadoDeshacer | undefined = await this.mutar(id => this.api.invoke(fn, { id }));
-    if (!r) return; // Rechazado llega como 409 y mutar ya mostró la descripción de la API
-    this.avisar(r.descripcion || (r.estado === 'Hecho' ? hecho + '.' : nada));
+  /// shortcut: la pila vive en la pestaña; al recargar, los movimientos anteriores ya no se deshacen (el modelo sí, en el servidor).
+  private pilaDeshacer: Paso[] = [];
+  private pilaRehacer: Paso[] = [];
+
+  private anotar(p: Paso) {
+    this.pilaRehacer = [];
+    // Un mismo gesto (soltar una caja guarda posiciones y luego tramos) es un solo paso: se une con el anterior si llegó enseguida.
+    const ultimo = this.pilaDeshacer.at(-1), ahora = Date.now();
+    if (p.tipo === 'layout' && ultimo?.tipo === 'layout' && ultimo.nivel === p.nivel && ahora - (ultimo.t ?? 0) < 1000) {
+      ultimo.antes = unirCambios(p.antes, ultimo.antes);
+      ultimo.despues = unirCambios(ultimo.despues, p.despues);
+      ultimo.t = ahora;
+      return;
+    }
+    if (p.tipo === 'layout') p.t = ahora;
+    this.pilaDeshacer.push(p);
+    if (this.pilaDeshacer.length > 200) this.pilaDeshacer.shift();
+  }
+
+  /// Devuelve si hay que redibujar el diagrama (tramos o etiquetas revertidos en el nivel visto).
+  deshacer() { return this.paso(this.pilaDeshacer, this.pilaRehacer, true); }
+  rehacer() { return this.paso(this.pilaRehacer, this.pilaDeshacer, false); }
+
+  private async paso(desde: Paso[], hacia: Paso[], deshacer: boolean): Promise<boolean> {
+    const p = desde.at(-1);
+    if (p?.tipo === 'layout') {
+      if (!this.ordenable()) return false;
+      desde.pop();
+      const [aplicar, esperado] = deshacer ? [p.antes, p.despues] : [p.despues, p.antes];
+      // Solo si sigue como uno lo dejó: si otra persona lo movió después, revertir pisaría su cambio.
+      if (!coincideLayout(this.layouts()[clave(p.nivel)] ?? {}, esperado)) {
+        this.avisar(`Otra persona movió eso después; no se ${deshacer ? 'deshace' : 'rehace'}.`);
+        return false;
+      }
+      if (p.nivel !== this.nivel()) this.irANivel(p.nivel);
+      await this.guardarLayout(p.nivel, aplicar, false);
+      hacia.push(p);
+      return 'tramos' in aplicar || 'etiquetas' in aplicar;
+    }
+    if (!this.editable()) return false;
+    const fn = deshacer ? apiDeploysIdDeshacerPost : apiDeploysIdRehacerPost;
+    const r: ResultadoDeshacer | undefined = await this.mutar(id => this.api.invoke(fn, { id }), false);
+    if (!r) return false; // Rechazado llega como 409 y mutar ya mostró la descripción de la API
+    if (r.estado === 'Hecho' && p) { desde.pop(); hacia.push(p); }
+    this.avisar(r.descripcion || (r.estado === 'Hecho' ? (deshacer ? 'Deshecho.' : 'Rehecho.') : deshacer ? 'No hay cambios tuyos para deshacer.' : 'No hay cambios para rehacer.'));
+    return false;
   }
 
   /// Observaciones de "Validar arquitectura" (GET /api/deploys/{id}/validacion): la lista completa queda en la franja de abajo hasta validar de nuevo o cerrarla.

@@ -17,7 +17,7 @@ Hoy, si dos personas editan el mismo diseño, cada una ve aparecer o moverse caj
 
 ## Fuera de alcance
 
-- Bloquear una caja mientras otra persona la tiene seleccionada. Si dos personas editan lo mismo, la versión ya responde 409 ("Otra persona modificó esto; se recargó") y no se pierde nada.
+- Bloquear una caja mientras otra persona solo la tiene **seleccionada**: un clic no bloquea (bastaría dejarla seleccionada e irse). *Cambiado el 2026-12-07:* sí se marca como tomada mientras alguien la **edita** (ver "Caja tomada al editar").
 - Edición simultánea del mismo texto (nivel 3 de §12), comentarios y chat.
 - Redis o varias instancias de la API. Si algún día se necesitan, se agrega el backplane de Redis de SignalR.
 - Cursores de cambios que llegan por MCP: no tienen cursor, solo provocan el aviso de "cambió el diseño".
@@ -90,7 +90,13 @@ Hoy `GuardarVista` recibe el layout completo del nivel y gana el último (`disen
 **Los movimientos salen del historial (decidido el 2026-12-07).** `Vista` deja de estar en `RegistroOperaciones.Auditadas`: el layout es presentación, no modelo (CLAUDE.md: la semántica va en tablas, la presentación en `jsonb`). Por eso:
 - mover una caja, una etiqueta, un puerto o un tramo no crea una operación firmada ni dispara `Cambio`;
 - al guardar, el hub reenvía la posición final a las demás personas (`Movido(nivel, cambios)`), que la aplican sobre el diagrama sin recargar;
-- se pierde Ctrl+Z para mover cajas; deshacer sigue para crear, editar y borrar. Las operaciones de vista que ya existen en la base quedan como historia; deshacer debe ignorarlas o rechazarlas con un mensaje claro.
+- ~~se pierde Ctrl+Z para mover cajas~~ *Cambiado el 2026-12-07:* Ctrl+Z de los movimientos vive en el navegador, como en draw.io. Una pila local guarda cada cambio de layout (antes y después) y una marca por cada cambio del modelo, así Ctrl+Z respeta el orden: un movimiento se revierte con un guardado normal (las demás personas lo ven moverse); una marca llama al deshacer del servidor. Solo se revierte si la caja sigue donde la dejó uno; si otra persona la movió después, se avisa y no se toca. La pila se pierde al recargar: los cambios del modelo se siguen deshaciendo en el servidor, los movimientos anteriores no. Las operaciones de vista que ya existen en la base quedan como historia y el deshacer del servidor las ignora.
+
+### Caja tomada al editar (decidido el 2026-12-07)
+
+- Al entrar a un campo del panel de una caja, la caja queda **tomada** por esa persona (mensaje `Editando(componenteId | null)` al hub, que la concede solo si nadie más la tiene). Se libera al salir del panel, al cambiar de selección, tras 30 s sin escribir o al cortarse la conexión.
+- Las demás personas ven el marco sólido con la etiqueta "Nombre editando" (la selección sola va punteada) y el panel de esa caja en solo lectura con el aviso; tampoco la pueden borrar desde la interfaz. Moverla sí, porque es layout.
+- Es solo aviso en la interfaz: la API no lo exige. Los datos los protege la versión (409), y el MCP no tiene presencia.
 
 Por qué: con la foto del layout completo, cada vez que alguien soltara una caja las demás recargarían todo el diseño, y el deshacer de un movimiento se rechazaría apenas otra persona moviera cualquier otra caja del nivel. La cola del cliente (`colaLayout`) deja de hacer falta para evitar el 409.
 

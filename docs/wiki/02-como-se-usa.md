@@ -31,4 +31,10 @@ Si otro diseño llega a producción mientras trabajas, aparece la banda *"Otro d
 
 ## Deshacer
 
-Cada cambio queda firmado por quien lo hizo. Cada persona deshace y rehace solo sus propios cambios.
+Cada cambio queda firmado por quien lo hizo. Cada persona deshace y rehace solo sus propios cambios. Mover cajas, flechas o etiquetas solo ordena el dibujo: no queda en el historial, pero Ctrl+Z también lo deshace mientras no recargues la página. Si otra persona movió esa caja después, no se toca y te avisa.
+
+## Trabajar con otras personas a la vez
+
+Si alguien más abre el mismo diseño, su inicial aparece arriba con un color; al hacer clic vas al nivel donde está. En tu mismo nivel ves su cursor con su nombre, la caja que tiene seleccionada (con un marco de su color) y las cajas que arrastra. Mientras alguien edita una caja en el panel, la ves con un marco sólido y su nombre, y su panel se te muestra en solo lectura hasta que termine. Cuando guarda un cambio, tu diseño se recarga solo. Pueden editar hasta 6 personas a la vez; desde la séptima se entra en solo lectura hasta que se libera un cupo.
+
+**Pantalla completa** (o la tecla `F`) deja solo el lienzo, la paleta y la ruta de niveles. `Esc` para salir.

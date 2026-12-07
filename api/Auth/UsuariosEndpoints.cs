@@ -57,7 +57,7 @@ public static class UsuariosEndpoints
         }).RequireAuthorization()
           .Produces<List<Persona>>();
 
-        app.MapPatch("/api/usuarios/{id:guid}", async (Guid id, CambioUsuario c, ClaimsPrincipal yo, UserManager<Usuario> um, AppDbContext db) =>
+        app.MapPatch("/api/usuarios/{id:guid}", async (Guid id, CambioUsuario c, ClaimsPrincipal yo, UserManager<Usuario> um, AppDbContext db, ArqApp.Negocio.EnVivo.Presencia presencia) =>
         {
             if (c.Rol is not null && !Roles.Todos.Contains(c.Rol))
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["rol"] = [$"Rol desconocido. Válidos: {string.Join(", ", Roles.Todos)}."] });
@@ -83,6 +83,8 @@ public static class UsuariosEndpoints
             if (c.Bloqueado is { } b)
             {
                 var l = await um.SetLockoutEndDateAsync(u, b ? DateTimeOffset.MaxValue : null);
+                // Bloquear no cambia el sello: sin esto, la cookie de una cuenta bloqueada seguía sirviendo hasta vencer.
+                if (l.Succeeded && b) l = await um.UpdateSecurityStampAsync(u);
                 if (!l.Succeeded) return Results.ValidationProblem(l.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
             }
             if (c.Nombre is not null)
@@ -104,6 +106,8 @@ public static class UsuariosEndpoints
                 if (!a.Succeeded) return Results.ValidationProblem(a.Errors.ToDictionary(e => e.Code, e => new[] { e.Description }));
             }
             await tx.CommitAsync();
+            if (c.Bloqueado == true) presencia.Cerrar(id);
+            else if (c.Rol is not null) await presencia.ReevaluarAsync(id);
             return Results.NoContent();
         }).RequireAuthorization(Politicas.Administrar)
           .Produces(204).ProducesProblem(404).ProducesProblem(409).ProducesValidationProblem();

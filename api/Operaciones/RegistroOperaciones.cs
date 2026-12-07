@@ -14,7 +14,6 @@ public static class RegistroOperaciones
     {
         [typeof(Componente)] = "componente",
         [typeof(Relacion)] = "relacion",
-        [typeof(Vista)] = "vista",
         [typeof(Deploy)] = "deploy",
     };
 

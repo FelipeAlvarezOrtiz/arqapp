@@ -4,10 +4,11 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
 using ArqApp.Operaciones;
+using ArqApp.Negocio.EnVivo;
 
 namespace ArqApp.Datos;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperacion ctx, TimeProvider reloj)
+public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperacion ctx, TimeProvider reloj, AvisoCambios aviso)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Proyecto> Proyectos => Set<Proyecto>();
@@ -73,6 +74,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
         {
             e.HasOne<Deploy>().WithMany().HasForeignKey(x => x.DeployId);
             e.HasOne<Componente>().WithMany().HasForeignKey(x => x.ComponenteId);
+            // Una vista por nivel (la raíz es ComponenteId null): dos primeros guardados a la vez chocan aquí y el segundo reintenta.
+            e.HasIndex(x => new { x.DeployId, x.ComponenteId }).IsUnique().AreNullsDistinct(false);
         });
 
         b.Entity<Operacion>(e =>
@@ -130,6 +133,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ContextoOperac
 
         foreach (var e in auditadas)
         {
+            aviso.Marcar(RegistroOperaciones.DeployDe(e));
             if (e.State != EntityState.Deleted)
             {
                 RegistroOperaciones.SiExiste(e, "ModificadoPor", u);

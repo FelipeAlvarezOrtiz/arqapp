@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Api } from '../api/api';
 import { apiPiezasPiezaIdDependientesGet } from '../api/fn/api/api-piezas-pieza-id-dependientes-get';
 import { ComponenteDto, EstadoCambio, JsonObject, RelacionDto } from '../api/models';
@@ -17,6 +17,7 @@ type Props = Record<string, unknown>;
 @Component({
   selector: 'app-panel',
   imports: [ImpactoComponent],
+  host: { '(focusin)': 'alEntrar($event)', '(focusout)': 'alSalir($event)', '(input)': 'esperar()' },
   styles: `
     :host { flex: 0 0 330px; padding: 16px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
     h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -32,9 +33,12 @@ type Props = Record<string, unknown>;
     .rl div { border: 1px solid var(--line); border-radius: 6px; padding: 8px; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
   `,
   template: `
-    @let ro = !store.editable();
+    @let ro = !store.editable() || !!tomada();
     @if (nodo(); as c) {
       <h2>{{ etiqueta(c.tipo) }}</h2>
+      @if (tomada(); as t) {
+        <div class="aviso" role="status" [style.outline]="'2px solid var(--presencia-' + t.color + ')'">{{ t.nombre }} está editando esta caja: se ve en solo lectura hasta que termine.</div>
+      }
       @for (t of disputasDe(c); track t) { <div class="aviso" style="outline:2px solid var(--color-disputa)">{{ t }}. No bloquea: coordina con esa persona para que los cambios sean compatibles.</div> }
       @if (ajeno(); as a) {
         <div class="aviso">Esta pieza es de {{ a }}{{ sistemas() !== null ? ' y la usan ' + sistemas() + (sistemas() === 1 ? ' sistema' : ' sistemas') : '' }}: los cambios deben ser compatibles (campos nuevos opcionales y nullables).</div>
@@ -164,6 +168,34 @@ export class PanelComponent {
   readonly nombre = nombreVisible;
 
   readonly nodo = computed(() => { const s = this.store.seleccion(); return s?.tipo === 'nodo' ? this.store.por().get(s.id) ?? null : null; });
+  /// Otra persona edita esta caja: el panel queda en solo lectura (solo aviso; la API no lo exige, la versión protege los datos).
+  readonly tomada = computed(() => this.store.presencia.tomadaPor(this.nodoId()));
+  /// Solo el id: `nodo()` es un objeto nuevo en cada recarga y soltaría la caja al guardar.
+  private readonly nodoId = computed(() => this.nodo()?.id);
+
+  // ---------- caja tomada al editar: al entrar a un campo; se suelta al salir del panel, al cambiar de caja o tras 30 s sin escribir ----------
+  private soltarT?: ReturnType<typeof setTimeout>;
+
+  alEntrar(e: FocusEvent) {
+    const c = this.nodo();
+    if (!c || !this.store.editable() || this.tomada() || !(e.target as Element).matches('input, select, textarea')) return;
+    this.store.presencia.editando(c.id);
+    this.esperar();
+  }
+
+  alSalir(e: FocusEvent) {
+    if (!(e.currentTarget as Element).contains(e.relatedTarget as Node | null)) this.soltar();
+  }
+
+  esperar() {
+    clearTimeout(this.soltarT);
+    this.soltarT = setTimeout(() => this.soltar(), 30_000);
+  }
+
+  private soltar() {
+    clearTimeout(this.soltarT);
+    this.store.presencia.editando(null);
+  }
   readonly flecha = computed(() => {
     const s = this.store.seleccion(), d = this.store.diseno();
     if (s?.tipo !== 'flecha' || !d) return null;
@@ -194,6 +226,9 @@ export class PanelComponent {
   });
 
   constructor() {
+    // Cambiar de caja (o cerrar el editor) suelta la que se tenía tomada.
+    effect(() => { this.nodoId(); untracked(() => this.soltar()); });
+    inject(DestroyRef).onDestroy(() => this.soltar());
     // Cuántos sistemas usan una pieza ajena (aviso del spec §5.3).
     effect(() => {
       const c = this.nodo(), a = this.ajeno();
