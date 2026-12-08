@@ -77,6 +77,59 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// `'…'` con la apertura ya consumida (`apertura` = byte tras ella). `''` es una comilla dentro
+    /// del texto, y puede haber saltos de línea. Sin cierre llega al final y es L002 sobre la apertura.
+    fn cadena(&mut self, start: u32, apertura: u32, kind: TokenKind) -> TokenKind {
+        loop {
+            match self.cursor.bump() {
+                Some('\'') if self.cursor.peek() == Some('\'') => {
+                    self.cursor.bump();
+                }
+                Some('\'') => return kind,
+                Some(_) => {}
+                None => {
+                    let span = Span::new(start, apertura);
+                    self.error("L002", "Texto entre comillas sin cerrar", span);
+                    return kind;
+                }
+            }
+        }
+    }
+
+    /// `q'[…]'` con `q'` ya consumido. Con `[ { ( <` cierra el par; con otro carácter, el mismo.
+    /// Un espacio (o nada) como delimitador es L005, y el resto se lee como un texto común.
+    fn q_cadena(&mut self, start: u32) -> TokenKind {
+        let apertura = self.cursor.pos();
+        let Some(delim) = self.cursor.peek().filter(|c| !c.is_whitespace()) else {
+            let span = Span::new(start, apertura);
+            self.error("L005", "Delimitador de q'…' inválido", span);
+            return self.cadena(start, apertura, TokenKind::QString);
+        };
+        self.cursor.bump();
+        let tras_delim = self.cursor.pos();
+        let cierre = match delim {
+            '[' => ']',
+            '{' => '}',
+            '(' => ')',
+            '<' => '>',
+            d => d,
+        };
+        loop {
+            match self.cursor.bump() {
+                Some(c) if c == cierre && self.cursor.peek() == Some('\'') => {
+                    self.cursor.bump();
+                    return TokenKind::QString;
+                }
+                Some(_) => {}
+                None => {
+                    let span = Span::new(start, tras_delim);
+                    self.error("L002", "Texto entre comillas sin cerrar", span);
+                    return TokenKind::QString;
+                }
+            }
+        }
+    }
+
     /// Sin comillas: letra seguida de letras, dígitos, `_`, `$` o `#`. Si está en la tabla, es palabra clave.
     fn ident(&mut self, start: u32) -> TokenKind {
         self.cursor
@@ -144,6 +197,28 @@ impl<'a> Lexer<'a> {
             }
             '/' if self.cursor.peek() == Some('*') => self.block_comment(start),
             '"' => self.quoted_ident(start),
+            '\'' => {
+                let apertura = self.cursor.pos();
+                self.cadena(start, apertura, TokenKind::String)
+            }
+            // `n` y `q` son prefijo de texto solo si los sigue una comilla; si no, empiezan un identificador.
+            'n' | 'N' if self.cursor.peek() == Some('\'') => {
+                self.cursor.bump();
+                let apertura = self.cursor.pos();
+                self.cadena(start, apertura, TokenKind::NString)
+            }
+            'n' | 'N'
+                if matches!(self.cursor.peek(), Some('q' | 'Q'))
+                    && self.cursor.peek_nth(1) == Some('\'') =>
+            {
+                self.cursor.bump();
+                self.cursor.bump();
+                self.q_cadena(start)
+            }
+            'q' | 'Q' if self.cursor.peek() == Some('\'') => {
+                self.cursor.bump();
+                self.q_cadena(start)
+            }
             c if c.is_ascii_digit() => self.numero(start, Estado::Entero),
             // `..` antes que `.5`: en `1..10` el segundo punto no inicia el decimal `.10`.
             '.' if self.cursor.peek() == Some('.') => {

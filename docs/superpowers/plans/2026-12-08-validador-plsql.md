@@ -165,7 +165,7 @@ Primero se prueba el camino completo con un `validar` de mentira, antes de escri
   - `robustez_un_error_de_cada_tipo` sobre `errores.sql`: aparecen los ocho códigos y se cumple la ida y vuelta.
   - `package_limpio` sobre `package.sql`: sin diagnósticos.
   - `robustez_texto_grande`: 1 MB generado con todo tipo de tokens, sin pánico y con ida y vuelta.
-  - `validar_json`: `validar("'x")` se parsea, da `code == "L002"`, `line == 1`, `col == 1` y `len == 2`.
+  - `validar_json`: `validar("'x")` se parsea, da `code == "L002"`, `line == 1`, `col == 1` y `len == 1` (la L002 marca solo la comilla de apertura, como la L001 marca el `/*`).
 - [ ] **Step 2:** Escribir la prueba `corpus` con `#[ignore]`. Recorre `PLSQL_CORPUS` (`.sql`, `.pks`, `.pkb`, `.prc`, `.fnc`, `.trg` y `.vw`) y exige ida y vuelta y cero diagnósticos de error. Si falla, imprime el archivo y el diagnóstico. Si la variable no existe, termina sin hacer nada. Es la única E/S, y vive en `tests/`, no en la librería.
 - [ ] **Step 3:** Implementar `diagnosticos`, verificar en verde y correr `cargo test -- --ignored` con el corpus local. Por cada archivo que falle por un caso que falta, agregar una muestra anonimizada con su prueba y corregir. Regenerar el paquete. En el navegador, pegar `errores.sql`: aparecen los ocho, y el clic marca cada error en su lugar (incluido el caso del emoji del foco 4). Commit `paso 9: robustez, contrato JSON de validar y corpus`.
 
