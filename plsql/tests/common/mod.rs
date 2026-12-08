@@ -24,3 +24,12 @@ pub fn ida_y_vuelta(src: &str) {
     assert_eq!(texto, src);
     assert_eq!(tokens.last().map(|t| t.kind), Some(TokenKind::Eof));
 }
+
+/// Diagnósticos de `src` como (código, inicio, fin) en bytes.
+pub fn diags(src: &str) -> Vec<(&'static str, u32, u32)> {
+    tokenize(src)
+        .1
+        .into_iter()
+        .map(|d| (d.code, d.span.start, d.span.end))
+        .collect()
+}
