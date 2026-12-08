@@ -2,6 +2,7 @@ import { Component, OnInit, computed, input, output } from '@angular/core';
 import { ModalDirective } from '../core/modal.directive';
 import { FormsModule } from '@angular/forms';
 import { Catalogo } from '../core/catalogo.service';
+import { ImportarPlsqlComponent } from './importar-plsql.component';
 
 export interface NuevoElemento { tipo: string; nombre: string; props: Record<string, string> }
 
@@ -9,9 +10,9 @@ export interface NuevoElemento { tipo: string; nombre: string; props: Record<str
 /// Sin `tipo` es el alta rápida de Ctrl+K: se escribe "api pagos-api".
 @Component({
   selector: 'app-crear',
-  imports: [FormsModule, ModalDirective],
+  imports: [FormsModule, ModalDirective, ImportarPlsqlComponent],
   template: `
-    <dialog appModal #dlg class="modal sm" closedby="closerequest" aria-labelledby="cr-t" (close)="cerrar.emit()">
+    <dialog appModal #dlg class="modal" [class.sm]="tipo() !== 'tabla' || !bdId()" closedby="closerequest" aria-labelledby="cr-t" (close)="cerrar.emit()">
       <form (submit)="$event.preventDefault()" (keydown.enter)="alEnter($event)">
         @if (tipo(); as t) {
           <div class="mh"><h1 id="cr-t">Nuevo · {{ catalogo().tipos[t].etiqueta }}</h1><p>Solo lo mínimo. El resto lo completas en el panel.</p></div>
@@ -23,6 +24,12 @@ export interface NuevoElemento { tipo: string; nombre: string; props: Record<str
                   <select name="clave" [(ngModel)]="clave">@for (o of f.opciones; track o) { <option>{{ o }}</option> }</select>
                 } @else { <input name="clave" [(ngModel)]="clave" /> }
               </label>
+            }
+            @if (t === 'tabla' && bdId(); as bd) {
+              <details>
+                <summary>Importar desde PL/SQL</summary>
+                <app-importar-plsql [bdId]="bd" (importar)="crearElemento.emit({ tipo: 'tabla', nombre: $event.nombre, props: { columnas: $event.columnas } })" (irA)="irA.emit($event)" />
+              </details>
             }
           </div>
         } @else {
@@ -46,6 +53,9 @@ export class CrearDialog implements OnInit {
   readonly tipo = input<string | null>(null);
   /// Tipos que se pueden crear en el nivel visto (para el alta rápida).
   readonly permitidos = input<string[]>([]);
+  /// Contenedor donde se crea (la BD, para una tabla): habilita "Importar desde PL/SQL".
+  readonly bdId = input<string | null>(null);
+  readonly irA = output<string>();
   readonly cerrar = output<void>();
   readonly crearElemento = output<NuevoElemento>();
 
@@ -63,7 +73,7 @@ export class CrearDialog implements OnInit {
 
   ngOnInit() { this.clave = this.campoClave()?.opciones[0] ?? ''; }
 
-  alEnter(e: Event) { if ((e.target as HTMLElement).tagName === 'INPUT') { e.preventDefault(); this.crear(); } }
+  alEnter(e: Event) { const el = e.target as HTMLInputElement; if (el.tagName === 'INPUT' && el.type !== 'checkbox') { e.preventDefault(); this.crear(); } }
 
   crear() {
     const t = this.tipo();

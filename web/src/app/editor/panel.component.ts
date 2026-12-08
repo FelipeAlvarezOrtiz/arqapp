@@ -5,6 +5,7 @@ import { ComponenteDto, EstadoCambio, JsonObject, RelacionDto } from '../api/mod
 import { Campo, camposDe, esContenedor } from '../core/catalogo.service';
 import { DisenoStore } from './diseno.store';
 import { ImpactoComponent } from './impacto.component';
+import { ImportarPlsqlComponent } from './importar-plsql.component';
 import { DBO, KINDS, nombreVisible, relLabel, rutaDe, textoDisputa } from './traductor';
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'EXEC', 'MERGE'];
@@ -16,7 +17,7 @@ type Props = Record<string, unknown>;
 /// Propiedades de lo seleccionado. Guarda al perder el foco (evento change) con PATCH y la versión que se tiene.
 @Component({
   selector: 'app-panel',
-  imports: [ImpactoComponent],
+  imports: [ImpactoComponent, ImportarPlsqlComponent],
   host: { '(focusin)': 'alEntrar($event)', '(focusout)': 'alSalir($event)', '(input)': 'esperar()' },
   styles: `
     :host { flex: 0 0 330px; padding: 16px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
@@ -67,6 +68,12 @@ type Props = Record<string, unknown>;
             @default { <input [class.mono]="mono(f)" [value]="prop(c, f.clave)" [disabled]="ro" (change)="editarProp(c, f.clave, valor($event))" /> }
           }
         </label>
+      }
+      @if (c.tipo === 'tabla' && c.parentId && !ro) {
+        <details>
+          <summary>Importar desde PL/SQL</summary>
+          <app-importar-plsql [bdId]="c.parentId" [tabla]="c" (importar)="importarColumnas(c, $event.columnas)" (irA)="store.entrar($event)" />
+        </details>
       }
       <label>Asignado a
         <select [disabled]="ro" (change)="asignar(c, valor($event))">
@@ -265,6 +272,11 @@ export class PanelComponent {
     if (String(props[k] ?? '') === v) return;
     if (v) props[k] = v; else delete props[k];
     void this.store.editar(c, { props: props as JsonObject });
+  }
+
+  /// Reemplaza las columnas con las de un CREATE TABLE (el nombre ya coincide: lo revisa la importación).
+  importarColumnas(c: ComponenteDto, columnas: string) {
+    void this.store.editar(c, { props: { ...(c.props as Props), columnas } as JsonObject });
   }
 
   editarRelProp(r: RelacionDto, k: string, v: string) {
