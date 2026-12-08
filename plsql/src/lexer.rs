@@ -246,12 +246,41 @@ impl<'a> Lexer<'a> {
         si
     }
 
+    /// Un `/` que es lo único en su línea (salvo espacios) es el terminador de bloque de SQL*Plus.
+    fn sola_en_su_linea(&self, start: u32) -> bool {
+        let fin_de_linea = |c: char| c == '\n' || c == '\r';
+        let antes = self.texto(0, start);
+        let antes = antes.rsplit(fin_de_linea).next().unwrap_or("");
+        let despues = self.src.get(start as usize + 1..).unwrap_or("");
+        let despues = despues.split(fin_de_linea).next().unwrap_or("");
+        antes.chars().all(es_espacio) && despues.chars().all(es_espacio)
+    }
+
     /// Operadores y puntuación con máximo bocado: siempre se prueba primero el más largo.
     fn operador(&mut self, c: char, start: u32) -> TokenKind {
         use TokenKind::*;
         match c {
             ':' if self.sigue('=') => Assign,
+            // Bind: `:nombre` o `:1`.
+            ':' if self.cursor.peek().is_some_and(|c| c.is_alphanumeric()) => {
+                self.cursor
+                    .eat_while(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '#'));
+                BindVar
+            }
             ':' => Colon,
+            '<' if self.sigue('<') => LabelOpen,
+            '>' if self.sigue('>') => LabelClose,
+            // Sustitución de SQL*Plus: `&var` o `&&var`.
+            '&' if self.cursor.peek() == Some('&')
+                && self.cursor.peek_nth(1).is_some_and(|c| c.is_alphabetic())
+                || self.cursor.peek().is_some_and(|c| c.is_alphabetic()) =>
+            {
+                self.sigue('&');
+                self.cursor
+                    .eat_while(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '#'));
+                Substitution
+            }
+            '/' if self.sola_en_su_linea(start) => SlashTerminator,
             '=' if self.sigue('>') => Arrow,
             '=' => Eq,
             '|' if self.sigue('|') => Concat,
