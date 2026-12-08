@@ -6,6 +6,8 @@ import { Campo, camposDe, esContenedor } from '../core/catalogo.service';
 import { DisenoStore } from './diseno.store';
 import { ImpactoComponent } from './impacto.component';
 import { ImportarPlsqlComponent } from './importar-plsql.component';
+import { ListaDiagnosticos } from '../plsql/lista-diagnosticos.component';
+import { Diagnostico, Validador, cargarValidador, marcar as marcarEn } from '../plsql/validador';
 import { DBO, KINDS, nombreVisible, relLabel, rutaDe, textoDisputa } from './traductor';
 
 const OPS = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'EXEC', 'MERGE'];
@@ -17,7 +19,7 @@ type Props = Record<string, unknown>;
 /// Propiedades de lo seleccionado. Guarda al perder el foco (evento change) con PATCH y la versión que se tiene.
 @Component({
   selector: 'app-panel',
-  imports: [ImpactoComponent, ImportarPlsqlComponent],
+  imports: [ImpactoComponent, ImportarPlsqlComponent, ListaDiagnosticos],
   host: { '(focusin)': 'alEntrar($event)', '(focusout)': 'alSalir($event)', '(input)': 'esperar()' },
   styles: `
     :host { flex: 0 0 330px; padding: 16px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; overflow: auto; }
@@ -64,7 +66,14 @@ type Props = Record<string, unknown>;
                 @for (o of f.opciones; track o) { <option [value]="o" [selected]="o === prop(c, f.clave)">{{ o }}</option> }
               </select>
             }
-            @case ('area') { <textarea class="mono" [value]="prop(c, f.clave)" [disabled]="ro" (change)="editarProp(c, f.clave, valor($event))"></textarea> }
+            @case ('area') {
+              <textarea #area class="mono" [value]="prop(c, f.clave)" [disabled]="ro" (change)="editarProp(c, f.clave, valor($event)); borrador.set(null)"
+                (input)="f.clave === 'columnas' && borrador.set(valor($event))"></textarea>
+              @if (f.clave === 'columnas' && erroresColumnas().length) {
+                <p class="note" role="status">Revisa la sintaxis: se guarda igual.</p>
+                <app-lista-diagnosticos [diagnosticos]="erroresColumnas()" (elegir)="marcar(area, $event)" />
+              }
+            }
             @default { <input [class.mono]="mono(f)" [value]="prop(c, f.clave)" [disabled]="ro" (change)="editarProp(c, f.clave, valor($event))" /> }
           }
         </label>
@@ -212,6 +221,15 @@ export class PanelComponent {
     const directa = rels.length === 1 && rels[0].origenId === f.origen && rels[0].destinoId === f.destino ? rels[0] : null;
     return { origen: f.origen, destino: f.destino, rels, directa };
   });
+  /// Columnas de una tabla según el lexer, mientras se escriben. Solo avisa: el campo se guarda igual.
+  readonly borrador = signal<string | null>(null);
+  private readonly validador = signal<Validador | null>(null);
+  readonly erroresColumnas = computed((): Diagnostico[] => {
+    const c = this.nodo(), v = this.validador();
+    if (c?.tipo !== 'tabla' || !v) return [];
+    // shortcut: valida las líneas tal cual (sin envolverlas en un CREATE TABLE), así línea y columna coinciden; una columna llamada CASE o LOOP daría un B falso.
+    return v.validar(this.borrador() ?? this.prop(c, 'columnas'));
+  });
   readonly campos = computed(() => { const c = this.nodo(), cat = this.store.catalogo(); return c && cat ? camposDe(cat, c.tipo, c.props as Props) : []; });
   readonly ajeno = computed(() => { const c = this.nodo(), d = this.store.diseno(); return c && d && c.proyectoDueno.id !== d.deploy.proyectoId ? c.proyectoDueno.nombre : null; });
   readonly sistemas = signal<number | null>(null);
@@ -234,7 +252,8 @@ export class PanelComponent {
 
   constructor() {
     // Cambiar de caja (o cerrar el editor) suelta la que se tenía tomada.
-    effect(() => { this.nodoId(); untracked(() => this.soltar()); });
+    effect(() => { this.nodoId(); untracked(() => { this.soltar(); this.borrador.set(null); }); });
+    effect(() => { if (this.nodo()?.tipo === 'tabla' && !untracked(this.validador)) cargarValidador().then(v => this.validador.set(v), () => undefined); });
     inject(DestroyRef).onDestroy(() => this.soltar());
     // Cuántos sistemas usan una pieza ajena (aviso del spec §5.3).
     effect(() => {
@@ -278,6 +297,8 @@ export class PanelComponent {
   importarColumnas(c: ComponenteDto, columnas: string) {
     void this.store.editar(c, { props: { ...(c.props as Props), columnas } as JsonObject });
   }
+
+  marcar(el: HTMLTextAreaElement, d: Diagnostico) { marcarEn(el, d); }
 
   editarRelProp(r: RelacionDto, k: string, v: string) {
     void this.store.editarRelacion(r, { props: { ...(r.props as Props), [k]: v } as JsonObject });
