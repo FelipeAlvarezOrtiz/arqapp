@@ -32,6 +32,11 @@
                 "glob": "GeistMono-{Regular,Medium}.woff2",
                 "input": "node_modules/geist/dist/fonts/geist-mono",
                 "output": "fonts"
+              },
+              {
+                "glob": "plsql_bg.wasm",
+                "input": "src/app/plsql/pkg",
+                "output": "plsql"
               }
             ],
             "styles": [

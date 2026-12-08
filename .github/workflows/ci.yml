@@ -24,3 +24,21 @@ jobs:
       - run: cd web && npm run build
       - run: cd web && npx ng test --watch=false
       - run: docker build .
+
+  plsql:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plsql
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show # instala la toolchain de plsql/rust-toolchain.toml
+      - run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: cargo fmt --check
+      - run: cargo clippy -- -D warnings
+      - run: cargo test
+      - name: Paquete WASM versionado sin cambios
+        working-directory: web
+        run: |
+          npm run plsql
+          git diff --exit-code src/app/plsql/pkg
