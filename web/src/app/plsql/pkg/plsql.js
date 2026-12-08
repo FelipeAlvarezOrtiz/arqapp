@@ -1,7 +1,7 @@
 /* @ts-self-types="./plsql.d.ts" */
 
 /**
- * Diagnósticos de `texto` como arreglo JSON (contrato estable, ver `README.md`).
+ * Diagnósticos de `texto` como arreglo JSON. Es la única función que ve la web.
  * @param {string} texto
  * @returns {string}
  */

@@ -246,6 +246,21 @@ impl<'a> Lexer<'a> {
         si
     }
 
+    /// Si vienen espacios (sin salto de línea) y luego `c`, los consume junto con `c`.
+    fn espacios_y(&mut self, c: char) -> bool {
+        let mut n = 0;
+        while self.cursor.peek_nth(n).is_some_and(es_espacio) {
+            n += 1;
+        }
+        let si = self.cursor.peek_nth(n) == Some(c);
+        if si {
+            for _ in 0..=n {
+                self.cursor.bump();
+            }
+        }
+        si
+    }
+
     /// Un `/` que es lo único en su línea (salvo espacios) es el terminador de bloque de SQL*Plus.
     fn sola_en_su_linea(&self, start: u32) -> bool {
         let fin_de_linea = |c: char| c == '\n' || c == '\r';
@@ -281,6 +296,17 @@ impl<'a> Lexer<'a> {
                 Substitution
             }
             '/' if self.sola_en_su_linea(start) => SlashTerminator,
+            // Compilación condicional: `$IF … $THEN … $END` y `$$nombre`.
+            '$' if self
+                .cursor
+                .peek()
+                .is_some_and(|c| c.is_alphabetic() || c == '$') =>
+            {
+                self.sigue('$');
+                self.cursor
+                    .eat_while(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '#'));
+                Directive
+            }
             '=' if self.sigue('>') => Arrow,
             '=' => Eq,
             '|' if self.sigue('|') => Concat,
@@ -297,6 +323,8 @@ impl<'a> Lexer<'a> {
             '>' if self.sigue('=') => GtEq,
             '>' => Gt,
             '!' | '~' | '^' if self.sigue('=') => NotEq,
+            // Oracle tolera espacios entre `!` y `=` (`branch ! = 61`, del corpus real).
+            '!' if self.espacios_y('=') => NotEq,
             '+' => Plus,
             '-' => Minus,
             '/' => Slash,
@@ -317,8 +345,9 @@ impl<'a> Lexer<'a> {
 }
 
 /// Espacio en blanco que no es salto de línea (incluye el espacio duro que trae un copiar y pegar).
+/// También el BOM (U+FEFF) que dejan algunos editores al inicio del archivo.
 fn es_espacio(c: char) -> bool {
-    c.is_whitespace() && c != '\n' && c != '\r'
+    (c.is_whitespace() || c == '\u{feff}') && c != '\n' && c != '\r'
 }
 
 impl Iterator for Lexer<'_> {

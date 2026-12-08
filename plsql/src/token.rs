@@ -39,6 +39,9 @@ pub enum TokenKind {
     Substitution,
     LabelOpen,
     LabelClose,
+    /// Compilación condicional: `$IF`, `$THEN`, `$END`, `$$plsql_unit`. No está en LEXER-SPEC.md:
+    /// la agregó el corpus real.
+    Directive,
 
     // Operadores y puntuación
     Assign,

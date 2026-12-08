@@ -48,12 +48,12 @@ fn rango_no_es_fraccion() {
 }
 
 #[test]
-fn exponente_sin_digitos_es_l006() {
-    assert_eq!(diags("1e"), [("L006", 0, 2)]);
-    assert_eq!(diags("1e+"), [("L006", 0, 3)]);
-    assert_eq!(kinds("1ex"), [Decimal, Ident, Eof]);
-    assert_eq!(diags("1ex"), [("L006", 0, 2)]);
-    assert_eq!(tokenize("1e").1[0].message, "Número mal formado");
+fn e_sin_digito_termina_el_numero() {
+    // Oracle acepta `then 5else`: la e solo abre el exponente si la sigue un dígito (lo mostró el corpus).
+    assert_eq!(kinds("1e"), [Integer, Ident, Eof]);
+    assert_eq!(kinds("1ex"), [Integer, Ident, Eof]);
+    assert_eq!(kinds("1e+"), [Integer, Ident, Plus, Eof]);
+    assert!(diags("1e").is_empty());
 }
 
 #[test]
@@ -75,25 +75,17 @@ fn ida_y_vuelta_numeros() {
         "1e",
         "1.2.3",
         "1e+x",
+        "5else",
     ] {
         ida_y_vuelta(src);
     }
 }
 
 #[test]
-fn cada_transicion_de_error_del_exponente() {
-    // Exp con `.`, `e`, `f`, `d` u otro carácter, y ExpSigno con cualquier cosa que no sea dígito.
-    for (src, fin) in [
-        ("1e.5", 2),
-        ("1ee", 2),
-        ("1ef", 2),
-        ("1ed", 2),
-        ("1e;", 2),
-        ("1e-x", 3),
-        ("1e+.", 3),
-        ("1e-", 3),
-    ] {
-        assert_eq!(diags(src), [("L006", 0, fin)], "{src}");
+fn ninguna_e_sin_digitos_es_l006() {
+    for src in ["1e.5", "1ee", "1ef", "1ed", "1e;", "1e-x", "1e+.", "1e-"] {
+        assert!(diags(src).is_empty(), "{src}");
+        assert_eq!(kinds(src)[0], Integer, "{src}");
         ida_y_vuelta(src);
     }
 }
