@@ -15,14 +15,15 @@ fn sig(src: &str) -> Vec<plsql::token::TokenKind> {
 #[test]
 fn e_sin_digito_no_es_exponente() {
     // Oracle acepta `then 5else`: el 5 termina antes de la e.
+    use plsql::keywords::Keyword as K;
     assert_eq!(
         sig("then 5else 6 end"),
         [
-            Ident,
+            Keyword(K::Then),
             Integer,
-            Ident,
+            Keyword(K::Else),
             Integer,
-            Keyword(plsql::keywords::Keyword::End)
+            Keyword(K::End)
         ]
     );
     assert!(diags("x =13 then 5else 0").is_empty());

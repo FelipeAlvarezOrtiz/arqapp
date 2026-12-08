@@ -1,5 +1,6 @@
 //! Validador de sintaxis PL/SQL. Sin E/S: recibe texto y devuelve diagnósticos.
 
+pub mod balance;
 pub mod cursor;
 pub mod diag;
 pub mod keywords;
@@ -29,7 +30,11 @@ pub struct Reporte {
 
 /// Todos los diagnósticos de `src`, ordenados por posición.
 pub fn diagnosticos(src: &str) -> Vec<Reporte> {
-    let (_, mut ds) = tokenize(src);
+    let (tokens, mut ds) = tokenize(src);
+    // Un texto o comentario sin cerrar se traga el resto: el balance solo sumaría ruido.
+    if !ds.iter().any(|d| matches!(d.code, "L001" | "L002")) {
+        ds.extend(balance::balance(&tokens));
+    }
     ds.sort_by_key(|d| d.span.start); // estable: a igual posición se mantiene el orden de emisión
     let lineas = LineIndex::new(src);
     ds.into_iter()

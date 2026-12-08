@@ -4,8 +4,7 @@
 mod common;
 
 use common::ida_y_vuelta;
-use plsql::diag::Severity;
-use plsql::lexer::tokenize;
+use plsql::diagnosticos;
 use std::path::{Path, PathBuf};
 
 const EXTENSIONES: [&str; 7] = ["sql", "pks", "pkb", "prc", "fnc", "trg", "vw"];
@@ -63,13 +62,14 @@ fn corpus() {
         };
         let src = decodificar(&bytes);
         ida_y_vuelta(&src);
-        for d in tokenize(&src)
-            .1
-            .iter()
-            .filter(|d| d.severity == Severity::Error)
-        {
-            let linea = src[..d.span.start as usize].matches('\n').count() + 1;
-            fallas.push(format!("{}:{linea} {} {}", p.display(), d.code, d.message));
+        for d in diagnosticos(&src).iter().filter(|d| d.severity == "error") {
+            fallas.push(format!(
+                "{}:{} {} {}",
+                p.display(),
+                d.line,
+                d.code,
+                d.message
+            ));
         }
     }
     println!("{} archivos, {} errores", lista.len(), fallas.len());

@@ -59,7 +59,7 @@ keywords! {
     Instead => "INSTEAD", For => "FOR", Each => "EACH", Row => "ROW", On => "ON",
     Date => "DATE", Timestamp => "TIMESTAMP", Interval => "INTERVAL",
     // Para el balance de bloques (no están en la tabla de LEXER-SPEC.md).
-    If => "IF", Loop => "LOOP", Case => "CASE",
+    If => "IF", Loop => "LOOP", Case => "CASE", Then => "THEN", Else => "ELSE",
 }
 
 #[cfg(test)]
