@@ -1,7 +1,10 @@
 //! Validador de sintaxis PL/SQL. Sin E/S: recibe texto y devuelve diagnósticos.
 
 pub mod cursor;
+pub mod diag;
+pub mod lexer;
 pub mod span;
+pub mod token;
 
 use wasm_bindgen::prelude::wasm_bindgen;
 
