@@ -1,7 +1,28 @@
 /* @ts-self-types="./plsql.d.ts" */
 
 /**
- * Diagnósticos de `texto` como arreglo JSON. Es la única función que ve la web.
+ * Las tablas de los `CREATE TABLE` de `texto`, como arreglo JSON de `{esquema, nombre, columnas}`.
+ * Devuelve todas: la regla de "una a la vez" la aplica la web.
+ * @param {string} texto
+ * @returns {string}
+ */
+export function tablas(texto) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(texto, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.tablas(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * Diagnósticos de `texto` como arreglo JSON (el contrato de `README.md`).
  * @param {string} texto
  * @returns {string}
  */

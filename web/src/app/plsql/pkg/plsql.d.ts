@@ -2,7 +2,13 @@
 /* eslint-disable */
 
 /**
- * Diagnósticos de `texto` como arreglo JSON. Es la única función que ve la web.
+ * Las tablas de los `CREATE TABLE` de `texto`, como arreglo JSON de `{esquema, nombre, columnas}`.
+ * Devuelve todas: la regla de "una a la vez" la aplica la web.
+ */
+export function tablas(texto: string): string;
+
+/**
+ * Diagnósticos de `texto` como arreglo JSON (el contrato de `README.md`).
  */
 export function validar(texto: string): string;
 
@@ -10,6 +16,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly tablas: (a: number, b: number) => [number, number];
     readonly validar: (a: number, b: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

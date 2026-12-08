@@ -7,6 +7,7 @@ pub mod keywords;
 pub mod lexer;
 pub mod numero;
 pub mod span;
+pub mod tablas;
 pub mod token;
 
 use diag::Severity;
@@ -58,8 +59,17 @@ pub fn diagnosticos(src: &str) -> Vec<Reporte> {
         .collect()
 }
 
-/// Diagnósticos de `texto` como arreglo JSON. Es la única función que ve la web.
+/// Diagnósticos de `texto` como arreglo JSON (el contrato de `README.md`).
 #[wasm_bindgen]
 pub fn validar(texto: &str) -> String {
     serde_json::to_string(&diagnosticos(texto)).unwrap_or_else(|_| "[]".to_string())
+}
+
+/// Las tablas de los `CREATE TABLE` de `texto`, como arreglo JSON de `{esquema, nombre, columnas}`.
+/// Devuelve todas: la regla de "una a la vez" la aplica la web.
+#[wasm_bindgen]
+pub fn tablas(texto: &str) -> String {
+    let (tokens, _) = tokenize(texto);
+    serde_json::to_string(&tablas::extraer_tablas(texto, &tokens))
+        .unwrap_or_else(|_| "[]".to_string())
 }
