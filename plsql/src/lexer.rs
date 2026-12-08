@@ -3,6 +3,7 @@
 use crate::cursor::Cursor;
 use crate::diag::{Diagnostic, Severity};
 use crate::keywords::keyword;
+use crate::numero::{self, Estado};
 use crate::span::Span;
 use crate::token::{Token, TokenKind};
 
@@ -107,6 +108,16 @@ impl<'a> Lexer<'a> {
         TokenKind::QuotedIdent
     }
 
+    /// El autómata de `numero.rs`; si termina en un estado de error, L006 sobre todo el número.
+    fn numero(&mut self, start: u32, inicial: Estado) -> TokenKind {
+        let n = numero::numero(&mut self.cursor, inicial);
+        if n.mal_formado {
+            let span = Span::new(start, self.cursor.pos());
+            self.error("L006", "Número mal formado", span);
+        }
+        n.kind
+    }
+
     /// Oracle admite identificadores de hasta 128 bytes.
     fn largo_maximo(&mut self, texto: &str, span: Span) {
         if texto.len() > 128 {
@@ -133,6 +144,15 @@ impl<'a> Lexer<'a> {
             }
             '/' if self.cursor.peek() == Some('*') => self.block_comment(start),
             '"' => self.quoted_ident(start),
+            c if c.is_ascii_digit() => self.numero(start, Estado::Entero),
+            // `..` antes que `.5`: en `1..10` el segundo punto no inicia el decimal `.10`.
+            '.' if self.cursor.peek() == Some('.') => {
+                self.cursor.bump();
+                TokenKind::Range
+            }
+            '.' if self.cursor.peek().is_some_and(|c| c.is_ascii_digit()) => {
+                self.numero(start, Estado::PuntoInicial)
+            }
             c if c.is_alphabetic() => self.ident(start),
             c if es_espacio(c) => {
                 self.cursor.eat_while(es_espacio);

@@ -4,6 +4,7 @@ pub mod cursor;
 pub mod diag;
 pub mod keywords;
 pub mod lexer;
+pub mod numero;
 pub mod span;
 pub mod token;
 
