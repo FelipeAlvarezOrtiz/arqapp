@@ -33,3 +33,19 @@ pub fn diags(src: &str) -> Vec<(&'static str, u32, u32)> {
         .map(|d| (d.code, d.span.start, d.span.end))
         .collect()
 }
+
+/// Tokens sin trivia como "Tipo texto", para snapshots legibles.
+pub fn tokens_texto(src: &str) -> Vec<String> {
+    tokenize(src)
+        .0
+        .into_iter()
+        .filter(|t| !t.kind.is_trivia())
+        .map(|t| {
+            format!(
+                "{:?} {:?}",
+                t.kind,
+                &src[t.span.start as usize..t.span.end as usize]
+            )
+        })
+        .collect()
+}

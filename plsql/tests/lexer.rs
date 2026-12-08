@@ -22,8 +22,8 @@ fn texto_vacio_es_solo_eof() {
 }
 
 #[test]
-fn lo_no_reconocido_por_ahora_es_unknown() {
-    assert_eq!(kinds("a b"), [Unknown, Whitespace, Unknown, Eof]);
+fn lo_no_reconocido_es_unknown() {
+    assert_eq!(kinds("¿ ¿"), [Unknown, Whitespace, Unknown, Eof]);
 }
 
 #[test]

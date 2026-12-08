@@ -1,5 +1,6 @@
 //! Tokens: un tipo y un rango. El texto no se copia: se lee con `&src[span]`.
 
+use crate::keywords::Keyword;
 use crate::span::Span;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,7 +10,7 @@ pub struct Token {
 }
 
 /// Todos los tipos de token de M1 (LEXER-SPEC.md §3.2). Los que el lexer aún no emite
-/// llegan en los pasos siguientes; `Keyword(..)` entra con la tabla de palabras clave (paso 4).
+/// llegan en los pasos siguientes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
     // Trivia (se conserva; el balance la ignora)
@@ -19,6 +20,8 @@ pub enum TokenKind {
     BlockComment,
 
     // Palabras
+    /// Palabra de la tabla (keywords.rs), sin distinguir mayúsculas.
+    Keyword(Keyword),
     Ident,
     QuotedIdent,
 

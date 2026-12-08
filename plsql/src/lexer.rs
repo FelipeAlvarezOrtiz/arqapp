@@ -2,12 +2,14 @@
 
 use crate::cursor::Cursor;
 use crate::diag::{Diagnostic, Severity};
+use crate::keywords::keyword;
 use crate::span::Span;
 use crate::token::{Token, TokenKind};
 
 /// Lexer como iterador: cada `next()` produce un token y el último es `Eof`.
 /// Los diagnósticos se acumulan aparte, así un error nunca corta la secuencia.
 pub struct Lexer<'a> {
+    src: &'a str,
     cursor: Cursor<'a>,
     diagnostics: Vec<Diagnostic>,
     terminado: bool,
@@ -16,6 +18,7 @@ pub struct Lexer<'a> {
 impl<'a> Lexer<'a> {
     pub fn new(src: &'a str) -> Self {
         Lexer {
+            src,
             cursor: Cursor::new(src),
             diagnostics: Vec::new(),
             terminado: false,
@@ -27,12 +30,31 @@ impl<'a> Lexer<'a> {
     }
 
     fn error(&mut self, code: &'static str, message: impl Into<String>, span: Span) {
+        self.diag(Severity::Error, code, message, span);
+    }
+
+    fn warning(&mut self, code: &'static str, message: impl Into<String>, span: Span) {
+        self.diag(Severity::Warning, code, message, span);
+    }
+
+    fn diag(
+        &mut self,
+        severity: Severity,
+        code: &'static str,
+        message: impl Into<String>,
+        span: Span,
+    ) {
         self.diagnostics.push(Diagnostic {
-            severity: Severity::Error,
+            severity,
             code,
             message: message.into(),
             span,
         });
+    }
+
+    /// Texto de `src` entre dos bytes; vacío si el rango no fuera válido (nunca `panic!`).
+    fn texto(&self, start: u32, end: u32) -> &'a str {
+        self.src.get(start as usize..end as usize).unwrap_or("")
     }
 
     /// `/* … */`. Oracle no los anida: termina en el primer `*/`. Sin cierre llega al final y es L001.
@@ -54,6 +76,44 @@ impl<'a> Lexer<'a> {
         }
     }
 
+    /// Sin comillas: letra seguida de letras, dígitos, `_`, `$` o `#`. Si está en la tabla, es palabra clave.
+    fn ident(&mut self, start: u32) -> TokenKind {
+        self.cursor
+            .eat_while(|c| c.is_alphanumeric() || matches!(c, '_' | '$' | '#'));
+        let span = Span::new(start, self.cursor.pos());
+        let texto = self.texto(span.start, span.end);
+        self.largo_maximo(texto, span);
+        keyword(texto).map_or(TokenKind::Ident, TokenKind::Keyword)
+    }
+
+    /// `"Mi Tabla"`: distingue mayúsculas y admite espacios. Sin cierre corta en el fin de línea
+    /// (L003), para no tragarse el resto del archivo.
+    fn quoted_ident(&mut self, start: u32) -> TokenKind {
+        self.cursor
+            .eat_while(|c| c != '"' && c != '\n' && c != '\r');
+        let fin_texto = self.cursor.pos();
+        if self.cursor.peek() != Some('"') {
+            let span = Span::new(start, start + 1);
+            self.error("L003", "Identificador entre comillas sin cerrar", span);
+            return TokenKind::QuotedIdent;
+        }
+        self.cursor.bump();
+        let span = Span::new(start, self.cursor.pos());
+        let texto = self.texto(start + 1, fin_texto);
+        if texto.is_empty() {
+            self.warning("L008", "Identificador entre comillas vacío", span);
+        }
+        self.largo_maximo(texto, span);
+        TokenKind::QuotedIdent
+    }
+
+    /// Oracle admite identificadores de hasta 128 bytes.
+    fn largo_maximo(&mut self, texto: &str, span: Span) {
+        if texto.len() > 128 {
+            self.warning("L007", "Identificador de más de 128 bytes", span);
+        }
+    }
+
     /// `start` es el byte donde empieza el token (antes de consumir su primer carácter).
     fn token(&mut self, start: u32) -> TokenKind {
         let Some(c) = self.cursor.bump() else {
@@ -72,6 +132,8 @@ impl<'a> Lexer<'a> {
                 TokenKind::LineComment
             }
             '/' if self.cursor.peek() == Some('*') => self.block_comment(start),
+            '"' => self.quoted_ident(start),
+            c if c.is_alphabetic() => self.ident(start),
             c if es_espacio(c) => {
                 self.cursor.eat_while(es_espacio);
                 TokenKind::Whitespace

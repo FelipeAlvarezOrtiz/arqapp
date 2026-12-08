@@ -15,6 +15,9 @@ wasm-bindgen = "0.2"
 panic = "abort"
 opt-level = "s"
 
+[dev-dependencies]
+insta = "1.49.0"
+
 # Sin wasm-opt: no se descarga binaryen y el .wasm sale igual en local y en CI.
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false

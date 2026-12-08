@@ -2,6 +2,7 @@
 
 pub mod cursor;
 pub mod diag;
+pub mod keywords;
 pub mod lexer;
 pub mod span;
 pub mod token;
