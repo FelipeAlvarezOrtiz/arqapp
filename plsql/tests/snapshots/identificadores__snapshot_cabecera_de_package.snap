@@ -11,8 +11,8 @@ expression: "tokens_texto(\"CREATE OR REPLACE PACKAGE pck_cobros AS\\n  v_total 
     "Keyword(As) \"AS\"",
     "Ident \"v_total\"",
     "QuotedIdent \"\\\"Mi Col\\\"\"",
-    "Unknown \"%\"",
+    "Percent \"%\"",
     "Keyword(Type) \"TYPE\"",
-    "Unknown \";\"",
+    "Semicolon \";\"",
     "Eof \"\"",
 ]

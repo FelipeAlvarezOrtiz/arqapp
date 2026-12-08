@@ -44,8 +44,8 @@ fn bloque_sin_cerrar_es_l001_en_el_inicio() {
 
 #[test]
 fn guion_o_barra_solos_no_son_comentario() {
-    assert_eq!(kinds("-"), [Unknown, Eof]);
-    assert_eq!(kinds("/"), [Unknown, Eof]);
+    assert_eq!(kinds("-"), [Minus, Eof]);
+    assert_eq!(kinds("x/y"), [Ident, Slash, Ident, Eof]);
 }
 
 #[test]

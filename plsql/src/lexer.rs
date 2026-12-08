@@ -233,7 +233,56 @@ impl<'a> Lexer<'a> {
                 self.cursor.eat_while(es_espacio);
                 TokenKind::Whitespace
             }
-            _ => TokenKind::Unknown,
+            c => self.operador(c, start),
+        }
+    }
+
+    /// Consume `c` si es el carácter actual.
+    fn sigue(&mut self, c: char) -> bool {
+        let si = self.cursor.peek() == Some(c);
+        if si {
+            self.cursor.bump();
+        }
+        si
+    }
+
+    /// Operadores y puntuación con máximo bocado: siempre se prueba primero el más largo.
+    fn operador(&mut self, c: char, start: u32) -> TokenKind {
+        use TokenKind::*;
+        match c {
+            ':' if self.sigue('=') => Assign,
+            ':' => Colon,
+            '=' if self.sigue('>') => Arrow,
+            '=' => Eq,
+            '|' if self.sigue('|') => Concat,
+            '*' if self.sigue('*') => Power,
+            '*' => Star,
+            '<' if self.sigue('>') || self.sigue('=') => {
+                if self.texto(start, self.cursor.pos()) == "<>" {
+                    NotEq
+                } else {
+                    LtEq
+                }
+            }
+            '<' => Lt,
+            '>' if self.sigue('=') => GtEq,
+            '>' => Gt,
+            '!' | '~' | '^' if self.sigue('=') => NotEq,
+            '+' => Plus,
+            '-' => Minus,
+            '/' => Slash,
+            '%' => Percent,
+            '.' => Dot,
+            ',' => Comma,
+            ';' => Semicolon,
+            '(' => LParen,
+            ')' => RParen,
+            '@' => At,
+            c => {
+                let span = Span::new(start, self.cursor.pos());
+                self.error("L004", format!("Carácter no reconocido: `{c}`"), span);
+                Unknown
+            }
         }
     }
 }
