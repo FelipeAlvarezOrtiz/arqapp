@@ -56,7 +56,8 @@ builder.Services.AddIdentityCore<Usuario>(o =>
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<AppDbContext>()
-    .AddSignInManager();
+    .AddSignInManager()
+    .AddErrorDescriber<ErroresIdentity>();
 // El logout cambia el sello de seguridad; con este intervalo, una cookie robada deja de servir en a lo más un minuto.
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.FromMinutes(1));
 builder.Services.ConfigureApplicationCookie(o =>

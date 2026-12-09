@@ -156,4 +156,68 @@ public sealed class AuthTests(PostgresFixture pg) : IDisposable
         var r = await c.PostAsJsonAsync("/api/usuarios", new { email = "nuevo@arqapp.test", nombre = "Nuevo", password = ApiFactory.Clave, rol = "Dios" });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
+
+    private const string ClaveNueva = "Otra-Clave-Segura2";
+
+    private async Task<(Guid Id, string Email)> Dev()
+    {
+        var id = await _f.CrearUsuario(Roles.Dev);
+        using var db = _f.NuevoDb();
+        return (id, db.Users.Single(u => u.Id == id).Email!);
+    }
+
+    private async Task<HttpStatusCode> Login(string email, string password) =>
+        (await Cliente().PostAsJsonAsync("/api/auth/login", new { email, password })).StatusCode;
+
+    [Fact]
+    public async Task ResetearPassword_ComoAdministrador_CambiaLaClave()
+    {
+        var admin = await _f.ClienteComo(Roles.Administrador);
+        var (id, email) = await Dev();
+
+        var r = await admin.PatchAsJsonAsync($"/api/usuarios/{id}", new { password = ClaveNueva });
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await Login(email, ClaveNueva));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Login(email, ApiFactory.Clave));
+    }
+
+    [Fact]
+    public async Task ResetearPassword_Debil_Devuelve400_YConservaLaActual()
+    {
+        var admin = await _f.ClienteComo(Roles.Administrador);
+        var (id, email) = await Dev();
+
+        var r = await admin.PatchAsJsonAsync($"/api/usuarios/{id}", new { password = "corta" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Contains("al menos 12 caracteres", await r.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.OK, await Login(email, ApiFactory.Clave));
+    }
+
+    [Fact]
+    public async Task ResetearPassword_ComoArquitecto_Devuelve403()
+    {
+        var c = await _f.ClienteComo(Roles.Arquitecto);
+        var (id, email) = await Dev();
+
+        var r = await c.PatchAsJsonAsync($"/api/usuarios/{id}", new { password = ClaveNueva });
+
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, await Login(email, ApiFactory.Clave));
+    }
+
+    [Fact]
+    public async Task ResetearPassword_CierraLaSesionAbiertaDelUsuario()
+    {
+        var admin = await _f.ClienteComo(Roles.Administrador);
+        var (id, email) = await Dev();
+        var dev = Cliente();
+        (await dev.PostAsJsonAsync("/api/auth/login", new { email, password = ApiFactory.Clave })).EnsureSuccessStatusCode();
+
+        (await admin.PatchAsJsonAsync($"/api/usuarios/{id}", new { password = ClaveNueva })).EnsureSuccessStatusCode();
+        _f.Reloj.Advance(TimeSpan.FromMinutes(2)); // pasa el intervalo de validación del sello
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await dev.GetAsync("/api/auth/yo")).StatusCode);
+    }
 }

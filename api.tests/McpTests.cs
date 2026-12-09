@@ -113,6 +113,20 @@ public sealed class McpTests(PostgresFixture pg) : IDisposable
     }
 
     [Fact]
+    public async Task Mcp_RecetaCargarAsis_PideSoloLosDtoDeLaFirma()
+    {
+        var (_, t) = await Token(Roles.QA);
+        await using var mcp = await Mcp(t.Token);
+
+        var p = await mcp.GetPromptAsync("cargar-asis", new Dictionary<string, object?> { ["proyecto"] = "Andina", ["rutaRepos"] = "samples/andina" });
+
+        var texto = string.Concat(p.Messages.Select(m => m.Content).OfType<TextContentBlock>().Select(b => b.Text));
+        Assert.Contains("pieza `dto`", texto);
+        Assert.Contains("`props.rol` = \"entrada\" o \"salida\"", texto);
+        Assert.Contains("Nada de DTO internos", texto);
+    }
+
+    [Fact]
     public async Task Mcp_QA_NoPuedeEscribir()
     {
         var (_, t) = await Token(Roles.QA);

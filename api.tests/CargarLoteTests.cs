@@ -149,4 +149,35 @@ public sealed class CargarLoteTests(PostgresFixture pg) : IAsyncLifetime
         Assert.Equal((0, 2), (r2.Value!.Creados, r2.Value.SinCambios));
         Assert.Single(await Componentes(d), c => c.PiezaId == ajena.PiezaId);
     }
+
+    [Fact]
+    public async Task DtoDeEntradaYSalida_SeLigaAlEndpointComoUsa_YCalmaLaValidacion()
+    {
+        var d = await _e.Deploy(await _e.Proyecto("Andina"), EstadoDeploy.Borrador);
+        ElementoLote[] lote =
+        [
+            El("api", "api", "polizas-api"),
+            El("emitir", "endpoint", "/polizas", "api", new() { ["method"] = "POST" }),
+            El("anular", "endpoint", "/polizas/{id}/anular", "api", new() { ["method"] = "POST" }),
+            El("req", "dto", "EmitirPolizaRequest", "api", new() { ["atributos"] = "rut: string\nprima: decimal" }),
+            El("res", "dto", "PolizaResponse", "api", new() { ["atributos"] = "id: int" }),
+        ];
+        RelacionLote[] rels =
+        [
+            new("emitir", "req", null, null, new() { ["rol"] = "entrada" }),
+            new("emitir", "res", null, null, new() { ["rol"] = "salida" }),
+        ];
+
+        var r = await Cargar(d, lote, rels);
+
+        Assert.True(r.IsSuccess, r.Error);
+        using var db = _e.F.NuevoDb();
+        var guardadas = await db.Relaciones.AsNoTracking().Where(x => x.DeployId == d).ToListAsync();
+        Assert.All(guardadas, x => Assert.Equal("usa", x.Tipo));
+        Assert.Equal(["entrada", "salida"], guardadas.Select(x => x.Props["rol"]!.GetValue<string>()).Order());
+        var hallazgos = (await _e.F.Request(_e.Editor).GetRequiredService<ArqApp.Negocio.Disenos.ValidarArquitectura.Handler>().Handle(d, default)).Value!;
+        var sinDto = hallazgos.Where(h => h.Texto.EndsWith("no tiene DTO de entrada.")).Select(h => h.ComponenteId).ToList();
+        var comps = await Componentes(d);
+        Assert.Equal([comps.Single(c => c.Nombre == "/polizas/{id}/anular").Id], sinDto);
+    }
 }
