@@ -18,6 +18,7 @@ import { apiUsuariosPersonasGet } from '../api/fn/api/api-usuarios-personas-get'
 import { apiDeploysIdEstadoPost } from '../api/fn/api/api-deploys-id-estado-post';
 import { apiDeploysIdPaqueteGet } from '../api/fn/api/api-deploys-id-paquete-get';
 import { apiDeploysIdValidacionGet } from '../api/fn/api/api-deploys-id-validacion-get';
+import { cargarValidador } from '../plsql/validador';
 import {
   BloqueoAprobacion, ComponenteDto, Hallazgo, CrearComponenteCommand, DisenoDetalle, EstadoDeploy, Disputa, EditarComponenteCommand, EditarRelacionCommand, JsonObject,
   PiezaCatalogo, RelacionDto, ResultadoDeshacer,
@@ -453,13 +454,23 @@ export class DisenoStore {
     const d = this.diseno();
     if (!d) return;
     try {
-      const hs = await this.api.invoke(apiDeploysIdValidacionGet, { id: d.deploy.id });
+      const hs = [...await this.api.invoke(apiDeploysIdValidacionGet, { id: d.deploy.id }), ...await this.columnasConError()];
       this.hallazgos.set(hs);
       this.toasts.set(hs.slice(0, DisenoStore.MAX_TOASTS));
       this.franja.set(hs.length ? 'validacion' : 'pendientes');
       this.reanudarToasts();
       if (!hs.length) this.avisar('Sin observaciones: la arquitectura cumple las reglas.');
     } catch (e) { this.avisar(mensajeError(e)); }
+  }
+
+  /// Tablas cuyas columnas tienen errores de sintaxis según el lexer (solo en la web: la API no tiene el WASM).
+  private async columnasConError(): Promise<Hallazgo[]> {
+    const v = await cargarValidador().catch(() => null), d = this.diseno();
+    if (!v || !d) return [];
+    return d.componentes.filter(c => c.tipo === 'tabla' && c.estadoCambio !== 'Baja').flatMap(c => {
+      const e = v.validar(String((c.props as Record<string, unknown>)['columnas'] ?? '')).find(x => x.severity === 'error');
+      return e ? [{ componenteId: c.id, texto: `${c.nombre}: columnas con error de sintaxis (línea ${e.line}: ${e.message})` }] : [];
+    });
   }
 
   pausarToasts() { clearTimeout(this.toastsT); }

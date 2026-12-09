@@ -6,3 +6,4 @@ web/.angular
 .git
 .env
 web/src/app/licencia.generated.ts
+**/target

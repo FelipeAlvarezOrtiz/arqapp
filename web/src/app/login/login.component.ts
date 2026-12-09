@@ -2,10 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { SesionService, mensajeError } from '../core/sesion.service';
+import { ReglasClaveComponent } from '../core/reglas-clave';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, ReglasClaveComponent],
   styles: `
     :host { display: grid; place-items: center; min-height: 100vh; padding: 16px; }
     form { width: min(380px, 100%); display: flex; flex-direction: column; gap: 14px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
@@ -26,8 +27,10 @@ import { SesionService, mensajeError } from '../core/sesion.service';
       }
       <label class="campo">Correo<input name="email" type="email" [(ngModel)]="email" required autocomplete="username" /></label>
       <div class="campo"><label for="password">Contraseña</label>
+        @if (primera()) { <app-reglas-clave id="reglas-clave" [clave]="password" /> }
         <span class="clave">
-          <input id="password" name="password" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="password" required autocomplete="current-password" />
+          <input id="password" name="password" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="password" required
+            [attr.autocomplete]="primera() ? 'new-password' : 'current-password'" [attr.aria-describedby]="primera() ? 'reglas-clave' : null" />
           <button class="ojo" type="button" [attr.aria-label]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" [attr.aria-pressed]="verClave()"
             [title]="verClave() ? 'Ocultar contraseña' : 'Mostrar contraseña'" (click)="verClave.set(!verClave())">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="verClave() ? ojoTachado : ojo" /></svg>

@@ -15,6 +15,7 @@ export const routes: Routes = [
       { path: 'disenos/:id', loadComponent: () => import('./editor/editor.component').then(m => m.EditorComponent) },
       { path: 'disenos/:id/actualizar', loadComponent: () => import('./actualizar/actualizar.component').then(m => m.ActualizarComponent) },
       { path: 'catalogo', loadComponent: () => import('./catalogo/catalogo.component').then(m => m.CatalogoComponent) },
+      { path: 'plsql', loadComponent: () => import('./plsql/plsql.component').then(m => m.PlsqlComponent) },
       { path: 'perfil', loadComponent: () => import('./perfil/perfil.component').then(m => m.PerfilComponent) },
       { path: 'ayuda', loadComponent: () => import('./ayuda/ayuda.component').then(m => m.AyudaComponent) },
       { path: 'ayuda/:slug', loadComponent: () => import('./ayuda/ayuda.component').then(m => m.AyudaComponent) },

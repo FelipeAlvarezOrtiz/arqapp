@@ -40,7 +40,8 @@ public sealed class TokenMcpHandler(IOptionsMonitor<AuthenticationSchemeOptions>
         var t = await db.TokensMcp.AsNoTracking().FirstOrDefaultAsync(x => x.Hash == hash && x.RevocadoEn == null && (x.ExpiraEn == null || x.ExpiraEn > ahora));
         if (t is null) return AuthenticateResult.Fail("Token inválido, revocado o vencido.");
         var u = await um.FindByIdAsync(t.UsuarioId.ToString());
-        if (u is null) return AuthenticateResult.Fail("Token inválido.");
+        // Bloquear la cuenta corta también el MCP (el sello de seguridad solo invalida la cookie).
+        if (u is null || await um.IsLockedOutAsync(u)) return AuthenticateResult.Fail("Token inválido.");
 
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, u.Id.ToString()), new(ClaimTypes.Name, u.UserName ?? ""), new("amr", "mcp") };
         claims.AddRange((await um.GetRolesAsync(u)).Select(r => new Claim(ClaimTypes.Role, r)));

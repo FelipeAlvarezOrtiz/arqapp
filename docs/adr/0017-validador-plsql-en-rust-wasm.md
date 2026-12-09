@@ -36,3 +36,12 @@ El ADR 0010 dejó el parser en Rust fuera del MVP porque solo se justificaba por
   - **Carga del WASM:** que `@angular/build` (esbuild) cargue el `.wasm` que genera `wasm-pack`. Si `new URL(…, import.meta.url)` no funciona, el `.wasm` se copia como asset y su URL se pasa a `init()`.
   - **Build reproducible:** que el `.wasm` salga idéntico en local y en CI. Si no, el chequeo de CI compara solo el `.js` y el `.d.ts`.
 - El ADR 0010 sigue vigente para el MVP. Este lo retoma después.
+
+## Ampliación 2026-12-08: del PL/SQL a una tabla
+
+Decidido con el usuario. Al crear una tabla, o en el panel de una tabla que ya existe, se puede pegar **un** `CREATE TABLE` y se obtienen el nombre y las columnas. La función `tablas` del mismo WASM extrae nombre, esquema y columnas (`NOMBRE tipo`, sin constraints ni `DEFAULT`).
+
+- **Solo en la web y de a una.** El MCP y `CargarLote` no cambian: el as-is llega desde un repositorio que se asume válido. Integrar el validador al MCP queda para otra iteración. La API tampoco cambia: se usa `POST /api/deploys/{id}/componentes` al crear y `PATCH /api/componentes/{id}` en el panel, una llamada atómica cada vez.
+- **Atómico.** Cualquier error bloquea: los de sintaxis (L y B) y los de importación (sin `CREATE TABLE`, más de uno, `AS SELECT` sin columnas, una tabla con ese nombre que ya existe en la BD al crear, o un nombre distinto al de la tabla del panel). Las advertencias no bloquean.
+- **La tabla siempre queda dentro de una BD.** Si el script no trae esquema, se usa el de la BD. Si trae otro, se muestra un aviso con dos salidas: "Importar aquí de todos modos" o "Ir a la BD" de ese esquema, si existe en el diseño. No se migra ni se crean BDs: eso se hace a mano.
+- Revierte de forma acotada la exclusión del diseño del MVP ("no hay importador de DDL en la interfaz"): solo cubre tablas, de a una y con validación previa.

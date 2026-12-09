@@ -10,7 +10,8 @@
     "prebuild": "node scripts/licencia.mjs",
     "prestart": "node scripts/licencia.mjs",
     "pretest": "node scripts/licencia.mjs",
-    "api": "node scripts/api.mjs"
+    "api": "node scripts/api.mjs",
+    "plsql": "wasm-pack build ../plsql --target web --release --no-pack --out-dir ../web/src/app/plsql/pkg && node -e \"require('fs').rmSync('src/app/plsql/pkg/.gitignore',{force:true})\""
   },
   "private": true,
   "packageManager": "npm@11.6.1",

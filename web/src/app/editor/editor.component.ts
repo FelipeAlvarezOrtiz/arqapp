@@ -131,7 +131,7 @@ const NIVELES = ['Arquitectura', 'Interior del componente', 'Detalle'];
         <app-panel />
       </div>
       @if (crear(); as c) {
-        <app-crear [catalogo]="store.catalogo()!" [tipo]="c.tipo" [permitidos]="permitidos()" (cerrar)="crear.set(null)" (crearElemento)="crearElemento($event)" />
+        <app-crear [catalogo]="store.catalogo()!" [tipo]="c.tipo" [permitidos]="permitidos()" [bdId]="store.nivel()" (cerrar)="crear.set(null)" (crearElemento)="crearElemento($event)" (irA)="crear.set(null); store.entrar($event)" />
       }
       @if (store.duplicados(); as dup) {
         <app-duplicado [candidatas]="dup.candidatas" (usar)="store.usarExistente($event)" (crearIgual)="store.crearIgual(dup.creacion)" (cerrar)="store.duplicados.set(null)" />

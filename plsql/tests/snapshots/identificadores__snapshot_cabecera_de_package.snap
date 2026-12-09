@@ -1,0 +1,18 @@
+---
+source: tests/identificadores.rs
+expression: "tokens_texto(\"CREATE OR REPLACE PACKAGE pck_cobros AS\\n  v_total \\\"Mi Col\\\"%TYPE;\")"
+---
+[
+    "Keyword(Create) \"CREATE\"",
+    "Keyword(Or) \"OR\"",
+    "Keyword(Replace) \"REPLACE\"",
+    "Keyword(Package) \"PACKAGE\"",
+    "Ident \"pck_cobros\"",
+    "Keyword(As) \"AS\"",
+    "Ident \"v_total\"",
+    "QuotedIdent \"\\\"Mi Col\\\"\"",
+    "Percent \"%\"",
+    "Keyword(Type) \"TYPE\"",
+    "Semicolon \";\"",
+    "Eof \"\"",
+]

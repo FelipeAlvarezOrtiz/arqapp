@@ -1,0 +1,25 @@
+[package]
+name = "plsql"
+version = "0.1.0"
+edition = "2024"
+description = "Validador de sintaxis PL/SQL (lexer M1 y balance de bloques), compilado a WASM para la web."
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+wasm-bindgen = "0.2"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+
+[dev-dependencies]
+insta = "1.49.0"
+
+# Sin wasm-opt: no se descarga binaryen y el .wasm sale igual en local y en CI.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
